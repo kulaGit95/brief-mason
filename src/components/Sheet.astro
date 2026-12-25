@@ -1,0 +1,16 @@
+---
+interface Props { title: string; rows: [string, string][] }
+const { title, rows } = Astro.props;
+---
+<figure class="sheet">
+  <figcaption><span class="font-semibold">{title}</span><span class="shrink-0 whitespace-nowrap text-slate">What’s in it</span></figcaption>
+  <dl>{rows.map(([k, v], i) => <div style={`--r:${i}`}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+</figure>
+
+<style>
+  .sheet { background: var(--color-white); color: var(--color-obsidian); border-top: 8px solid var(--color-terracotta); padding: 1.25rem 1.5rem 0.75rem; }
+  figcaption { display: flex; justify-content: space-between; gap: 1rem; padding-bottom: 1rem; }
+  dl div { display: grid; grid-template-columns: 2fr 3fr; gap: 1rem; padding-block: 0.75rem; border-top: 1px solid var(--color-rule); }
+  dt { color: var(--color-slate); }
+  dd { font-weight: 500; }
+</style>

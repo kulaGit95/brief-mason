@@ -1,0 +1,151 @@
+@import 'tailwindcss';
+
+@theme {
+  /* Palette B only: Tailwind's default colors are removed on purpose. */
+  --color-*: initial;
+  --color-obsidian: #0f172a;
+  --color-white: #ffffff;
+  --color-terracotta: #b4644a;
+  /* Obsidian mixed with white, for quiet text, rules and panels. */
+  --color-slate: #4b5263;
+  --color-rule: #cfd1d6;
+  --color-mist: #f3f4f6;
+  /* The same roles on an obsidian ground. */
+  --color-haze: #c3c5ca;
+  --color-rule-dark: #3b4254;
+  --color-panel: #1c2539;
+
+  --font-sans: 'Hanken Grotesk Variable', 'Hanken Grotesk', 'Helvetica Neue', Arial, sans-serif;
+  --radius-*: initial;
+  --shadow-*: initial;
+
+  --text-display: clamp(2.5rem, 1.2rem + 4.3vw, 5.25rem);
+  --text-title: clamp(2.125rem, 1.4rem + 2.6vw, 4rem);
+  --text-heading: clamp(1.375rem, 1.2rem + 0.7vw, 1.875rem);
+  --text-lede: clamp(1.1875rem, 1.1rem + 0.35vw, 1.375rem);
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 7rem;
+    background: var(--color-white);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-white font-sans text-obsidian;
+    font-size: 1.0625rem;
+    line-height: 1.5;
+  }
+  h1, h2, h3, h4 {
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+  p { text-wrap: pretty; }
+  ::selection { background: var(--color-obsidian); color: var(--color-white); }
+  .bg-obsidian ::selection { background: var(--color-white); color: var(--color-obsidian); }
+  :focus-visible {
+    outline: 3px solid var(--color-terracotta);
+    outline-offset: 3px;
+  }
+  summary::-webkit-details-marker { display: none; }
+}
+
+@layer components {
+  .wrap {
+    width: 100%;
+    max-width: 82rem;
+    margin-inline: auto;
+    padding-inline: clamp(1.25rem, 4vw, 3rem);
+  }
+  .section { padding-block: clamp(4rem, 7vw, 6.5rem); }
+
+  /* Hover fills the button from the left, like a threshold being crossed. */
+  .button {
+    --fg: var(--color-white);
+    --bg: var(--color-obsidian);
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 3.25rem;
+    padding: 0.75rem 1.625rem;
+    font-weight: 500;
+    background: var(--bg);
+    color: var(--fg);
+    border: 2px solid var(--bg);
+    cursor: pointer;
+    transition: color 260ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .button::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--fg);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 260ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .button:hover { color: var(--bg); }
+  .button:hover::before { transform: scaleX(1); }
+  .button:disabled { opacity: 0.6; cursor: progress; }
+  .button-invert { --fg: var(--color-obsidian); --bg: var(--color-white); }
+
+  .link {
+    font-weight: 500;
+    text-decoration: underline;
+    text-decoration-color: var(--color-terracotta);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.3em;
+  }
+  .link:hover { text-decoration-color: currentColor; }
+
+  .field {
+    display: block;
+    width: 100%;
+    min-height: 3.25rem;
+    padding: 0.75rem 0.875rem;
+    background: var(--color-white);
+    color: var(--color-obsidian);
+    border: 1px solid var(--color-slate);
+    font: inherit;
+  }
+  select.field {
+    appearance: none;
+    padding-right: 2.75rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%230F172A' stroke-width='2'%3E%3Cpath d='M1 3.5 6 8.5 11 3.5'/%3E%3C/svg%3E");
+    background-position: right 1rem center;
+    background-repeat: no-repeat;
+    background-size: 0.75rem;
+  }
+  .field[aria-invalid='true'] { border-width: 2px; border-color: var(--color-terracotta); }
+}
+
+/* The minifier folds a literal animation-timeline into the `animation`
+   shorthand, which browsers reject. Reading it from a variable prevents that. */
+:root { --on-view: view(); --on-scroll: scroll(root); }
+
+/* Motion. Everything rests in its final, visible state: browsers without
+   scroll timelines, and people who prefer reduced motion, see a still page. */
+@media (prefers-reduced-motion: no-preference) {
+  /* Headline lines rise out of a mask on load. */
+  .mask { display: block; overflow: clip; overflow-clip-margin: 0.12em; }
+  .mask > span { display: block; animation: line-up 900ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--n, 0) * 110ms + 80ms) both; }
+  .enter { animation: enter 800ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--n, 0) * 110ms + 80ms) both; }
+
+  @supports (animation-timeline: view()) {
+    .rise { animation: rise linear both; animation-timeline: var(--on-view); animation-range: cover 0px cover 15rem; }
+    .stagger > * { animation: rise linear both; animation-timeline: var(--on-view); animation-range: cover 0px cover 15rem; }
+    .stagger > :nth-child(3n + 2) { animation-range: cover 2.5rem cover 17.5rem; }
+    .stagger > :nth-child(3n) { animation-range: cover 5rem cover 20rem; }
+    /* Rules that draw across as they scroll in. */
+    .draw { animation: draw-x linear both; animation-timeline: var(--on-view); animation-range: cover 0px cover 24rem; transform-origin: left; }
+  }
+}
+@keyframes line-up { from { transform: translateY(112%); } }
+@keyframes enter { from { opacity: 0; transform: translateY(20px); } }
+@keyframes rise { from { opacity: 0; transform: translateY(36px); } }
+@keyframes draw-x { from { transform: scaleX(0); } }

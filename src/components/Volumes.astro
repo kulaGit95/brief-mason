@@ -1,0 +1,61 @@
+---
+// The Stacked Volumes mark at architectural scale: slabs that enter from the
+// right edge and rest slightly out of line.
+// Always decorative. Not the logo: never use it in place of the mark.
+
+// Obsidian lightening toward white, plus one terracotta slab.
+// `left` is the resting offset, in 1/560 of the container's width. `travel` and
+// `period` set the slow sway once a slab has landed.
+const slabs = [
+  { tone: '#1c2539', left: 176, travel: '-8px', period: '9s' },
+  { tone: '#3e475b', left: 24, travel: '10px', period: '8s' },
+  { tone: 'var(--color-terracotta)', left: 112, travel: '-10px', period: '7s' },
+  { tone: '#2a3347', left: 60, travel: '8px', period: '10s' },
+];
+---
+<div class="volumes" aria-hidden="true">
+  {slabs.map((s, i) => <div class="slab" style={`--tone:${s.tone};--left:${s.left};--row:${i};--i:${slabs.length - 1 - i};--travel:${s.travel};--period:${s.period}`}></div>)}
+</div>
+
+<style>
+  /* Bars and gaps keep the mark's 4 : 1 ratio, with one gap left below. The
+     page's own clip trims the right edge. */
+  .volumes { position: relative; width: 100%; aspect-ratio: 1; pointer-events: none; }
+  .slab {
+    --u: calc(100cqw / 560);
+    position: absolute;
+    top: calc(var(--u) * var(--row) * 140);
+    left: calc(var(--u) * var(--left));
+    right: calc(var(--u) * -60);
+    height: calc(var(--u) * 112);
+    border-radius: calc(var(--u) * 45);
+    background: var(--tone);
+  }
+
+  /* Without this block, as with reduced motion, the slabs simply sit in place. */
+  @media (prefers-reduced-motion: no-preference) {
+    /* `lay` builds the stack from the ground up, 120ms apart after a short
+       beat. `sway` takes over from rest as each slab lands, so there is no jump;
+       neighbours move in opposite directions at slightly different speeds. */
+    .slab {
+      --start: calc(var(--i) * 120ms + 150ms);
+      --lay: lay 900ms cubic-bezier(0.22, 1, 0.36, 1) var(--start) both;
+      --sway: sway var(--period) ease-in-out calc(var(--start) + 900ms) infinite;
+      animation: var(--lay), var(--sway);
+    }
+    @keyframes lay { from { opacity: 0; transform: translateX(120px); } }
+    @keyframes sway { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(var(--travel)); } }
+
+    @supports (animation-timeline: scroll()) {
+      @media (min-width: 64rem) {
+        /* Scrolling draws the slabs back toward the edge, upper ones first. */
+        .slab {
+          animation: var(--lay), var(--sway), drift linear both;
+          animation-timeline: auto, auto, var(--on-scroll);
+          animation-range: normal, normal, 0px 100vh;
+        }
+        @keyframes drift { to { translate: calc(var(--u) * (var(--i) * 28 + 16)); } }
+      }
+    }
+  }
+</style>

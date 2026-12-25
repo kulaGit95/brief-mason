@@ -1,0 +1,14 @@
+---
+import Volumes from './Volumes.astro';
+interface Props { title: string[]; lede: string }
+const { title, lede } = Astro.props;
+---
+<div class="relative overflow-clip bg-obsidian text-white">
+  <div class="absolute right-0 bottom-0 hidden w-[min(34vw,30rem)] lg:block" style="container-type: inline-size"><Volumes /></div>
+  <div class="wrap relative pt-20 pb-20 md:pt-32 md:pb-28">
+    <h1 class="text-display">
+      {title.map((line, i) => <span class="mask" style={`--n:${i}`}><span>{line} </span></span>)}
+    </h1>
+    <p class="enter mt-8 max-w-[48ch] text-lede text-haze" style="--n:4">{lede}</p>
+  </div>
+</div>

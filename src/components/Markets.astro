@@ -1,0 +1,44 @@
+---
+const markets = [
+  { label: 'Who is buying', federal: 'Departments, agencies and military commands', sled: 'States, counties, cities, school districts and public universities' },
+  { label: 'Where bids are posted', federal: 'SAM.gov, plus some agency systems', sled: 'Separate portals for each state and many local buyers' },
+  { label: 'What you need first', federal: 'An active SAM.gov registration, renewed every year', sled: 'A vendor account on each portal, with the right commodity codes' },
+  { label: 'How bids are scored', federal: 'Against evaluation factors, often set out in Section M', sled: 'Often by points, with rules that change from buyer to buyer' },
+  { label: 'What follows submission', federal: 'Clarifications or discussions, revised offers, then a debrief', sled: 'Interviews or demonstrations, a BAFO, sometimes board approval' },
+];
+---
+<section class="section bg-mist" id="markets" aria-labelledby="markets-title">
+  <div class="wrap">
+    <h2 id="markets-title" class="rise max-w-[18ch] text-title">Federal and SLED are different markets</h2>
+    <p class="mt-6 max-w-[56ch] text-lede text-slate">SLED means state, local and education. We work in both, and plan each bid around the rules of the buyer.</p>
+    <table class="markets mt-14">
+      <thead><tr><td></td><th scope="col">Federal</th><th scope="col">SLED</th></tr></thead>
+      <tbody>
+        {markets.map((m) => (
+          <tr><th scope="row">{m.label}</th><td data-label="Federal">{m.federal}</td><td data-label="SLED">{m.sled}</td></tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<style>
+  .markets { width: 100%; border-collapse: collapse; }
+  .markets th, .markets td { padding: 1.5rem 2.5rem 1.5rem 0; text-align: left; vertical-align: baseline; border-top: 1px solid var(--color-rule); transition: background-color 200ms; }
+  .markets tbody th { width: 26%; font-weight: 500; color: var(--color-slate); }
+  .markets thead th, .markets thead td { padding-top: 0; border: 0; }
+  .markets thead th { width: 37%; font-size: var(--text-heading); font-weight: 600; letter-spacing: -0.01em; }
+  .markets tbody tr:first-child > * { border-top: 4px solid var(--color-obsidian); }
+  .markets tbody tr:hover > * { background: var(--color-white); }
+  @media (max-width: 47.99rem) {
+    .markets, .markets tbody, .markets tr, .markets th, .markets td { display: block; width: auto; }
+    .markets thead { display: none; }
+    .markets tbody tr { padding-block: 1.5rem; border-top: 1px solid var(--color-rule); }
+    .markets tbody tr:first-child { border-top: 4px solid var(--color-obsidian); }
+    .markets tbody tr:first-child > *, .markets tbody th, .markets tbody td { border: 0; padding: 0; }
+    .markets tbody th { width: auto; }
+    .markets tbody tr:hover > * { background: none; }
+    .markets tbody td { margin-top: 0.875rem; }
+    .markets tbody td::before { content: attr(data-label); display: block; font-weight: 600; }
+  }
+</style>

@@ -1,0 +1,93 @@
+---
+import HeaderLogo from './HeaderLogo.astro';
+
+const links = [
+  { href: '/#what', label: 'What we do' },
+  { href: '/#how', label: 'How we do it' },
+  { href: '/#set-asides', label: 'Set-asides' },
+  { href: '/services', label: 'Services' },
+];
+const path = Astro.url.pathname.replace(/\.html$/, '');
+const current = (href: string) => (path === href ? 'page' : undefined);
+---
+<header class="sticky top-0 z-30 border-b border-rule-dark bg-obsidian text-white">
+  <div class="wrap flex items-center justify-between py-4">
+    <!-- 36px high: above the 24px minimum. Clear space needed is 1X, about 9px. -->
+    <a href="/" class="mr-4 block shrink-0 lg:mr-8" aria-label="Brief Mason home">
+      <HeaderLogo />
+    </a>
+
+    <nav aria-label="Main" class="hidden items-center gap-9 lg:flex">
+      {links.map((l) => (
+        <a href={l.href} aria-current={current(l.href)} class="nav-link py-2 font-medium">{l.label}</a>
+      ))}
+      <a href="/connect" aria-current={current('/connect')} class="button button-invert min-h-11! py-2! px-5!">Connect With Us</a>
+    </nav>
+
+    <details class="menu lg:hidden">
+      <summary class="flex min-h-11 cursor-pointer list-none items-center gap-3 px-2 font-medium">Menu<span class="menu-mark" aria-hidden="true"></span></summary>
+      <nav aria-label="Mobile" class="menu-panel absolute inset-x-0 top-full border-b border-rule-dark bg-obsidian">
+        <ul class="wrap py-4">
+          {links.map((l) => (
+            <li><a href={l.href} aria-current={current(l.href)} class="block py-3 text-heading font-semibold">{l.label}</a></li>
+          ))}
+          <li class="py-4"><a href="/connect" aria-current={current('/connect')} class="button button-invert w-full">Connect With Us</a></li>
+        </ul>
+      </nav>
+    </details>
+  </div>
+</header>
+
+<style>
+  .nav-link { position: relative; }
+  .nav-link::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background: var(--color-terracotta);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 260ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .nav-link:hover::after, .nav-link[aria-current]::after { transform: scaleX(1); }
+  .menu-mark { width: 0.75rem; height: 0.75rem; border: 2px solid var(--color-white); transition: background-color 200ms; }
+  .menu[open] .menu-mark { background: var(--color-terracotta); border-color: var(--color-terracotta); }
+  @media (prefers-reduced-motion: no-preference) {
+    .menu[open] .menu-panel { animation: open 280ms cubic-bezier(0.16, 1, 0.3, 1); }
+    @keyframes open { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+  }
+</style>
+
+<script>
+  const menu = document.querySelector<HTMLDetailsElement>('.menu')!;
+  menu.addEventListener('click', (e) => {
+    if ((e.target as Element).closest('a')) menu.open = false;
+  });
+
+  // On the homepage, mark the section currently under the upper third.
+  const anchors = [...document.querySelectorAll<HTMLAnchorElement>('.nav-link[href^="/#"]')];
+  if (location.pathname === '/') {
+    const spy = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          const link = anchors.find((a) => a.hash === `#${e.target.id}`);
+          if (e.isIntersecting) link?.setAttribute('aria-current', 'location');
+          else link?.removeAttribute('aria-current');
+        }
+      },
+      { rootMargin: '-33% 0px -66% 0px' },
+    );
+    for (const a of anchors) {
+      const section = document.querySelector(a.hash);
+      if (section) spy.observe(section);
+    }
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && menu.open) {
+      menu.open = false;
+      menu.querySelector('summary')!.focus();
+    }
+  });
+</script>

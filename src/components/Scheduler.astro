@@ -1,0 +1,28 @@
+---
+import { SCHEDULER_EMBED_URL } from '../../site.config.mjs';
+
+const url: string = SCHEDULER_EMBED_URL.trim();
+if (url && !(URL.canParse(url) && new URL(url).protocol === 'https:')) {
+  throw new Error('site.config.mjs: SCHEDULER_EMBED_URL must be a full https:// URL, or empty.');
+}
+---
+{url ? (
+  <div>
+    <h2 class="text-heading">Pick a time</h2>
+    <p class="mt-3 max-w-[60ch] text-slate">Choose a slot that suits you. The confirmation email has the meeting link.</p>
+    <!-- Lazy: the scheduler only loads once this tab is opened. -->
+    <iframe class="frame" src={url} title="Book a meeting with Brief Mason" loading="lazy"></iframe>
+    <p class="mt-4"><a href={url} class="link" target="_blank" rel="noopener">Open the scheduler in a new tab</a></p>
+  </div>
+) : (
+  <div class="card">
+    <h2 class="text-title">Meet us on Google Meet</h2>
+    <p class="mt-5 max-w-[50ch] text-lede text-haze">Use the form to request a time. Tell us two or three slots that suit you, with your time zone, and we will reply by email with a meeting link.</p>
+    <a href="#brief" class="button button-invert mt-9" data-request-meeting>Request a Google Meet time</a>
+  </div>
+)}
+
+<style>
+  .frame { display: block; width: 100%; height: max(44rem, 75svh); margin-top: 1.75rem; border: 1px solid var(--color-rule); background: var(--color-white); }
+  .card { padding: clamp(1.75rem, 5vw, 4rem); background: var(--color-obsidian); color: var(--color-white); border-top: 12px solid var(--color-terracotta); }
+</style>

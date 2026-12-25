@@ -1,0 +1,202 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import { opportunityTypes, limits } from '../../data/connect.mjs';
+import Scheduler from '../../components/Scheduler.astro';
+---
+<Base title="Connect With Us | Brief Mason" description="Send Brief Mason a brief or book a meeting about a Federal or SLED bid, a vendor registration or end-to-end bid management.">
+  <PageHead title={['Connect With Us']} lede="Send a short brief, or book a meeting. Ask about a live solicitation, a registration or running your bids end to end." />
+
+  <div class="wrap pt-14 pb-28" data-connect>
+    <div class="tabs" role="tablist" aria-label="Ways to connect" hidden>
+      <button type="button" role="tab" id="tab-brief" aria-controls="brief" aria-selected="true"><strong>Send a brief</strong><span>We reply by email</span></button>
+      <button type="button" role="tab" id="tab-meeting" aria-controls="meeting" aria-selected="false" tabindex="-1"><strong>Book a meeting</strong><span>Talk it through on a call</span></button>
+    </div>
+
+    <section id="brief" class="panel grid gap-16 lg:grid-cols-12" role="tabpanel" aria-labelledby="tab-brief">
+    <form id="brief-form" action="/api/connect" method="post" class="grid gap-7 lg:col-span-8">
+      <div class="pair">
+        <div>
+          <label for="name">Name</label>
+          <input class="field" id="name" name="name" autocomplete="name" required maxlength={limits.name} aria-describedby="name-error" />
+          <p class="error" id="name-error"></p>
+        </div>
+        <div>
+          <label for="organization">Organization</label>
+          <input class="field" id="organization" name="organization" autocomplete="organization" required maxlength={limits.organization} aria-describedby="organization-error" />
+          <p class="error" id="organization-error"></p>
+        </div>
+      </div>
+      <div>
+        <label for="email">Email</label>
+        <input class="field" type="email" id="email" name="email" autocomplete="email" required maxlength={limits.email} aria-describedby="email-error" />
+        <p class="error" id="email-error"></p>
+      </div>
+      <div class="pair">
+        <div>
+          <label for="opportunityType">Opportunity type</label>
+          <select class="field" id="opportunityType" name="opportunityType" required aria-describedby="opportunityType-error">
+            <option value="">Choose a type</option>
+            {opportunityTypes.map((t) => <option>{t}</option>)}
+          </select>
+          <p class="error" id="opportunityType-error"></p>
+        </div>
+        <div>
+          <label for="timeline">Target deadline or timeline</label>
+          <input class="field" id="timeline" name="timeline" required maxlength={limits.timeline} placeholder="March 14, or next quarter" aria-describedby="timeline-error" />
+          <p class="error" id="timeline-error"></p>
+        </div>
+      </div>
+      <div>
+        <label for="notes">Brief notes</label>
+        <p class="text-slate" id="notes-hint">What do you sell, who is the buyer, and what do you need help with? Leave out controlled or classified information.</p>
+        <textarea class="field" id="notes" name="notes" rows="7" required maxlength={limits.notes} aria-describedby="notes-hint notes-error"></textarea>
+        <p class="error" id="notes-error"></p>
+      </div>
+
+      <div class="hidden" aria-hidden="true">
+        <label>Leave this empty <input name="website" tabindex="-1" autocomplete="off" /></label>
+      </div>
+
+      <div class="mt-3">
+        <p id="form-error" class="mb-6 border-l-4 border-terracotta py-1 pl-4 font-medium" role="alert" hidden></p>
+        <button class="button w-full sm:w-auto" type="submit">Send brief</button>
+      </div>
+    </form>
+
+    <aside class="lg:col-span-4 lg:pl-6">
+      <h2 class="text-heading">What happens next</h2>
+      <ol class="next mt-6">
+        <li>We read your notes and reply by email.</li>
+        <li>We talk through the opportunity, your registrations and the timeline.</li>
+        <li>You get a recommended scope and a quote.</li>
+      </ol>
+    </aside>
+    </section>
+
+    <section id="meeting" class="panel" role="tabpanel" aria-labelledby="tab-meeting">
+      <Scheduler />
+    </section>
+  </div>
+</Base>
+
+<style>
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; }
+  .tabs[hidden], .panel[hidden] { display: none; }
+  [role='tab'] {
+    display: grid;
+    gap: 0.25rem;
+    align-content: start;
+    padding: 1.25rem clamp(1rem, 2.6vw, 2rem);
+    text-align: left;
+    color: var(--color-slate);
+    background: var(--color-mist);
+    border-top: 8px solid var(--color-rule);
+    cursor: pointer;
+    transition: background-color 220ms, color 220ms, border-color 220ms;
+  }
+  [role='tab'] strong { font-size: var(--text-heading); font-weight: 600; letter-spacing: -0.01em; line-height: 1.15; color: var(--color-obsidian); transition: color 220ms; }
+  [role='tab']:hover { border-color: var(--color-slate); }
+  [role='tab'][aria-selected='true'] { background: var(--color-obsidian); color: var(--color-haze); border-color: var(--color-terracotta); }
+  [role='tab'][aria-selected='true'] strong { color: var(--color-white); }
+  .panel { padding-top: 3rem; }
+  @media (prefers-reduced-motion: no-preference) {
+    .moved { animation: panel-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+    @keyframes panel-in { from { opacity: 0; transform: translateY(16px); } }
+  }
+
+  .pair { display: grid; gap: 1.75rem; }
+  label { display: block; font-weight: 500; }
+  .field { margin-top: 0.5rem; }
+  .field::placeholder { color: var(--color-slate); opacity: 1; }
+  .error { margin-top: 0.5rem; font-weight: 500; }
+  .error:empty { display: none; }
+  .next { list-style: decimal; padding-left: 1.5rem; display: grid; gap: 1rem; color: var(--color-slate); }
+  .next li { padding-left: 0.5rem; }
+  .next li::marker { color: var(--color-obsidian); font-weight: 600; }
+  @media (min-width: 40rem) { .pair { grid-template-columns: 1fr 1fr; } }
+</style>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-connect]')!;
+  const list = root.querySelector<HTMLElement>('[role=tablist]')!;
+  const tabs = [...list.querySelectorAll<HTMLButtonElement>('[role=tab]')];
+  const panels = [...root.querySelectorAll<HTMLElement>('[role=tabpanel]')];
+
+  function select(id: string, animate = true) {
+    for (const t of tabs) {
+      const on = t.getAttribute('aria-controls') === id;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+    }
+    for (const p of panels) {
+      p.hidden = p.id !== id;
+      p.classList.toggle('moved', p.id === id && animate);
+    }
+  }
+  function choose(id: string) {
+    select(id);
+    // Keeps /connect#meeting shareable without jumping the page.
+    history.replaceState(null, '', `#${id}`);
+  }
+
+  for (const t of tabs) t.addEventListener('click', () => choose(t.getAttribute('aria-controls')!));
+  list.addEventListener('keydown', (e) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    const i = tabs.indexOf(document.activeElement as HTMLButtonElement);
+    const next = e.key === 'Home' ? tabs[0] : e.key === 'End' ? tabs[tabs.length - 1] : tabs[(i + 1) % tabs.length];
+    choose(next.getAttribute('aria-controls')!);
+    next.focus();
+  });
+
+  // Without a scheduler, the meeting tab hands over to the form.
+  root.querySelector('[data-request-meeting]')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    choose('brief');
+    const notes = document.querySelector<HTMLTextAreaElement>('#notes')!;
+    if (!notes.value.trim()) notes.value = 'I would like to request a Google Meet.\nTimes that suit me, with time zone: ';
+    document.querySelector<HTMLInputElement>('#name')!.focus();
+  });
+
+  const fromHash = () => (location.hash === '#meeting' ? 'meeting' : 'brief');
+  list.hidden = false;
+  select(fromHash(), false);
+  addEventListener('hashchange', () => select(fromHash()));
+
+  const form = document.querySelector<HTMLFormElement>('#brief-form')!;
+  const button = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
+  const banner = document.querySelector<HTMLElement>('#form-error')!;
+
+  function show(message: string, errors: Record<string, string> = {}) {
+    for (const p of form.querySelectorAll('.error')) p.textContent = '';
+    for (const f of form.querySelectorAll('[aria-invalid]')) f.removeAttribute('aria-invalid');
+    banner.textContent = message;
+    banner.hidden = !message;
+    for (const [name, text] of Object.entries(errors)) {
+      document.getElementById(`${name}-error`)!.textContent = text;
+      document.getElementById(name)!.setAttribute('aria-invalid', 'true');
+    }
+    form.querySelector<HTMLElement>('[aria-invalid]')?.focus();
+  }
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    show('');
+    button.disabled = true;
+    button.textContent = 'Sending';
+    try {
+      const response = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { accept: 'application/json' } });
+      if (response.ok) {
+        location.assign('/connect/received');
+        return;
+      }
+      const body = await response.json().catch(() => null);
+      show(body?.message ?? 'Your brief was not sent. Try again in a few minutes.', body?.errors);
+    } catch {
+      show('Your brief was not sent. Check your connection and try again.');
+    }
+    button.disabled = false;
+    button.textContent = 'Send brief';
+  });
+</script>

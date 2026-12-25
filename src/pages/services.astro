@@ -1,0 +1,170 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import ClosingCta from '../components/ClosingCta.astro';
+import Sheet from '../components/Sheet.astro';
+import Markets from '../components/Markets.astro';
+import { stages } from '../data/lifecycle';
+import { disclaimer } from '../data/setasides';
+
+const reviews = [
+  ['Pink team', 'Outline and early draft', 'Does the story answer the question, in the order the buyer asked it?'],
+  ['Red team', 'Full draft', 'Would an evaluator, using only the scoring criteria, give this top marks?'],
+  ['Gold team', 'Final package', 'Are the price, the promises and the risks ones your executives will sign?'],
+];
+
+const more = [
+  { id: 'vehicles', short: 'Set-asides and vehicles' },
+  { id: 'after-award', short: 'After award' },
+  { id: 'markets', short: 'Federal and SLED' },
+];
+---
+<Base title="Services: end-to-end Federal and SLED bid management | Brief Mason" description="Registrations, bid/no-bid analysis, win strategy, compliance matrices, technical and management volumes, reviews, submission and post-award support for Federal and SLED bids, plus set-aside and vehicle guidance.">
+  <PageHead title={['Everything between', 'you and a signed', 'contract']} lede="What we do at each stage of a Federal or SLED bid, what you receive, and what we need from you. Then set-asides, vehicles and life after award." />
+
+  <div class="wrap layout">
+    <nav class="toc" aria-label="Stages on this page">
+      <ol>{stages.map((s, i) => <li><a href={`#${s.id}`}><span class="n">{i + 1}</span>{s.short}</a></li>)}</ol>
+      <ul class="mt-6">{more.map((m) => <li><a href={`#${m.id}`}>{m.short}</a></li>)}</ul>
+    </nav>
+
+    <div>
+      {stages.map((s, i) => (
+        <section id={s.id} class="stage" aria-labelledby={`${s.id}-title`}>
+          <div class="draw stage-rule" aria-hidden="true"></div>
+          <p class="stage-n" aria-hidden="true">{i + 1}</p>
+          <h2 id={`${s.id}-title`} class="text-title">{s.title}</h2>
+          <p class="mt-6 max-w-[60ch] text-lede text-slate">{s.detail}</p>
+
+          <div class="cols">
+            <div class="rise">
+              <h3>What we do</h3>
+              <ul>{s.weDo.map((x) => <li>{x}</li>)}</ul>
+              <h3 class="mt-8">What we need from you</h3>
+              <p class="mt-3 text-slate">{s.need}</p>
+            </div>
+            <div class="rise receive">
+              <h3>What you receive</h3>
+              <ul>{s.receive.map((x) => <li>{x}</li>)}</ul>
+              <div class="mt-7"><Sheet title={s.document.title} rows={s.document.rows} /></div>
+            </div>
+          </div>
+
+          {s.id === 'review' && (
+            <div class="mt-12">
+              <h3 class="text-heading">How the color-team style reviews work</h3>
+              <p class="mt-3 max-w-[60ch] text-slate">Each pass asks a different question. Short-deadline bids may combine them, and we agree that with you at kickoff.</p>
+              <dl class="reviews">
+                {reviews.map(([name, when, question]) => <div><dt>{name}</dt><dd class="text-slate">{when}</dd><dd>{question}</dd></div>)}
+              </dl>
+            </div>
+          )}
+        </section>
+      ))}
+
+      <section id="vehicles" class="stage" aria-labelledby="vehicles-title">
+        <div class="draw stage-rule" aria-hidden="true"></div>
+        <h2 id="vehicles-title" class="text-title pt-6">Set-aside and vehicle guidance</h2>
+        <p class="mt-6 max-w-[60ch] text-lede text-slate">Before you spend months on an application, find out whether it opens doors with the buyers you want.</p>
+        <div class="cols">
+          <div class="rise">
+            <h3>Set-aside pathways</h3>
+            <ul>
+              <li>A first look at which Federal, state and local programs may fit your ownership, size and location</li>
+              <li>A checklist of the documents each program asks for</li>
+              <li>Help organizing the application, which you review and submit</li>
+              <li>Reminders for renewals and annual updates</li>
+            </ul>
+            <p class="mt-6"><a href="/#set-asides" class="link">See the main programs</a></p>
+          </div>
+          <div class="rise">
+            <h3>Schedules and vehicles</h3>
+            <ul>
+              <li>GSA Multiple Award Schedule: whether it suits your services, and what an offer involves</li>
+              <li>Agency and multi-agency contracts: when to pursue your own place, and when to team with a holder</li>
+              <li>State term contracts and cooperative purchasing agreements</li>
+              <li>Positioning for the task orders that follow</li>
+            </ul>
+          </div>
+        </div>
+        <p class="mt-8 max-w-[66ch] border-l-4 border-terracotta pl-5 text-slate">{disclaimer}</p>
+      </section>
+
+      <section id="after-award" class="stage" aria-labelledby="after-title">
+        <div class="draw stage-rule" aria-hidden="true"></div>
+        <h2 id="after-title" class="text-title pt-6">After award</h2>
+        <p class="mt-6 max-w-[60ch] text-lede text-slate">The people who wrote the bid know what was promised. We make sure the people delivering it do too.</p>
+        <div class="cols">
+          <div class="rise">
+            <h3>Contract administration handoff</h3>
+            <ul>
+              <li>A summary of obligations, deliverables and reporting dates</li>
+              <li>The commitments made in the proposal, with where each one appears</li>
+              <li>A handoff meeting with your delivery and finance leads</li>
+              <li>Option and renewal dates to plan around</li>
+            </ul>
+          </div>
+          <div class="rise">
+            <h3>Staffing coordination</h3>
+            <ul>
+              <li>Labor categories, qualifications and clearance levels the contract requires</li>
+              <li>A list of open cleared and technical roles, in order of start date</li>
+              <li>Coordination with your recruiters, subcontractors or staffing partners</li>
+            </ul>
+            <p class="mt-6 text-slate">Hiring decisions stay with you. Security clearances are decided by the government.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <Markets />
+
+  <ClosingCta title="Not sure where to start?" body="Tell us what you sell and who you want to sell it to. We will suggest a first step." />
+</Base>
+
+<style>
+  .layout { padding-block: clamp(3rem, 7vw, 6.5rem); }
+  .toc { display: none; }
+  .stage { padding-bottom: clamp(4.5rem, 9vw, 8rem); }
+  .stage:last-child { padding-bottom: 0; }
+  .stage-rule { height: 8px; background: var(--color-obsidian); }
+  .stage-n { margin-top: 1.5rem; font-size: var(--text-heading); font-weight: 600; line-height: 1.15; color: var(--color-slate); }
+  .stage h2 { margin-top: 0.5rem; }
+  .cols { display: grid; gap: 1.5rem; margin-top: 2.5rem; }
+  .cols > * { min-width: 0; padding: clamp(1.5rem, 2.6vw, 2.25rem); background: var(--color-mist); }
+  .cols > .receive { background: var(--color-obsidian); color: var(--color-white); }
+  .cols > * > h3 { font-size: 1.25rem; }
+  .cols ul { margin-top: 0.625rem; }
+  .cols li { position: relative; padding: 0.375rem 0 0.375rem 1.75rem; }
+  .cols li::before { content: ''; position: absolute; left: 0; top: 0.85rem; width: 0.625rem; height: 0.625rem; background: var(--color-terracotta); }
+  .reviews { margin-top: 1.5rem; }
+  .reviews div { display: grid; gap: 0.25rem 2rem; padding-block: 1.125rem; border-top: 1px solid var(--color-rule); }
+  .reviews dt { font-weight: 600; }
+  @media (min-width: 48rem) { .reviews div { grid-template-columns: 7rem 11rem 1fr; } }
+  @media (min-width: 60rem) { .cols { grid-template-columns: 1fr 1.15fr; } }
+  @media (min-width: 72rem) {
+    .layout { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 5rem; }
+    .toc { display: block; position: sticky; top: 8rem; align-self: start; }
+    .toc a { display: flex; gap: 0.75rem; padding: 0.625rem 0 0.625rem 1.125rem; font-weight: 500; color: var(--color-slate); border-left: 4px solid var(--color-rule); transition: color 200ms, border-color 200ms, padding 260ms cubic-bezier(0.4, 0, 0.2, 1); }
+    .toc a:hover { color: var(--color-obsidian); }
+    .toc a[aria-current] { color: var(--color-obsidian); border-color: var(--color-terracotta); padding-left: 1.5rem; }
+    .toc .n { min-width: 0.75rem; }
+  }
+</style>
+
+<script>
+  // Mark the stage currently under the upper third of the screen.
+  const links = new Map([...document.querySelectorAll<HTMLAnchorElement>('.toc a')].map((a) => [a.hash.slice(1), a]));
+  const spy = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        for (const a of links.values()) a.removeAttribute('aria-current');
+        links.get(e.target.id)?.setAttribute('aria-current', 'location');
+      }
+    },
+    { rootMargin: '-33% 0px -66% 0px' },
+  );
+  document.querySelectorAll('.stage').forEach((s) => spy.observe(s));
+</script>

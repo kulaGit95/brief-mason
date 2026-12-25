@@ -1,0 +1,263 @@
+---
+import Base from '../layouts/Base.astro';
+import Volumes from '../components/Volumes.astro';
+import Lifecycle from '../components/Lifecycle.astro';
+import ClosingCta from '../components/ClosingCta.astro';
+import { pillars } from '../data/services';
+import { pathways, disclaimer } from '../data/setasides';
+
+const headline = ['Your bid', 'department for', 'Federal and SLED', 'contracts'];
+
+const statement = 'Good contractors lose government work for ordinary reasons. A registration lapses. An amendment goes unread. We run the whole bid, so yours is judged on what you can do.'.split(' ');
+// Words brighten in reading order while the statement crosses the screen.
+const fill = (i: number) => {
+  const start = 18 + (i / statement.length) * 34;
+  return `animation-range: cover ${start.toFixed(1)}% cover ${(start + 5).toFixed(1)}%`;
+};
+
+const audiences = [
+  { name: 'Growing small and midsize businesses', situation: 'You win commercial work and want government revenue, but nobody on staff owns bids.', first: 'Registrations, then a short list of opportunities you can realistically win.' },
+  { name: 'Emerging primes', situation: 'You have delivered as a subcontractor and are ready to lead your own contract.', first: 'Past performance, teaming and a win strategy for a first prime bid.' },
+  { name: 'Subcontractors entering Federal or SLED', situation: 'A prime wants you on the team, or you want to be found by one.', first: 'Active registrations, a capability statement and your sections of the prime’s bid.' },
+];
+
+const principles = [
+  ['People', 'Your experts know the work. We plan around their time, ask good questions and put their knowledge on the page.'],
+  ['Products', 'Every stage ends with something you can use: a register, a brief, a matrix, a volume.'],
+  ['Probity', 'We say when not to bid. We never invent experience, and never promise a win.'],
+  ['Partners', 'We work as part of your team, alongside your counsel, your primes and your subcontractors.'],
+];
+
+const faqs = [
+  { q: 'We have never bid on a government contract. Can you help?', a: 'Yes. We start with registrations and a look at which opportunities suit your size and track record. If you are not ready to bid on something, we will tell you and explain what is missing.' },
+  { q: 'How long does it take to complete onboarding and start writing our first proposal?', a: 'Less than two weeks. Once we complete kickoff, portal checks, and gather your core capability details, we are ready to begin drafting your first proposal.' },
+  { q: 'Can you get us certified as a small or disadvantaged business?', a: 'We can help you understand the programs and prepare an application. The decision belongs to SBA, or to the state or local agency that runs the program.' },
+  { q: 'Can you guarantee a win?', a: 'No, and be wary of anyone who does. We control compliance, clarity and how well the response answers the scoring criteria. Price, past performance and competition also decide the award.' },
+  { q: 'Do you set our prices?', a: 'No. You own your pricing. We help with the format, the supporting narrative, and checking that the numbers match what the technical volume promises.' },
+  { q: 'How much of our time will a bid take?', a: 'Less than writing it yourselves, but not none. We need your subject experts for interviews, your pricing, and someone who can approve and sign.' },
+  { q: 'How do you handle confidential material?', a: 'We can sign a non-disclosure agreement before you share documents. Please do not put controlled or classified information in the form.' },
+];
+---
+<Base title="Brief Mason | Federal and SLED bid management and RFP writing">
+  <section class="hero bg-obsidian text-white">
+    <div class="wrap hero-copy">
+      <h1 class="text-display">
+        {headline.map((line, i) => <span class="mask" style={`--n:${i}`}><span>{line} </span></span>)}
+      </h1>
+      <p class="enter mt-8 max-w-[42ch] text-lede text-haze" style="--n:5">
+        An end-to-end bid management and RFP writing partner, from registration and readiness through submission and contract execution.
+      </p>
+      <div class="enter mt-10 flex flex-wrap items-center gap-x-8 gap-y-5" style="--n:6">
+        <a href="/connect" class="button button-invert">Connect With Us</a>
+        <a href="#how" class="link">See how we do it</a>
+      </div>
+    </div>
+    <div class="hero-planes" style="container-type: inline-size">
+      <Volumes />
+      <p class="sr-only">Illustration: broad slabs stacked slightly out of line, like the volumes of a proposal.</p>
+    </div>
+  </section>
+
+  <section class="statement relative bg-obsidian text-white" aria-label="Why Brief Mason">
+    <div class="wrap py-16 md:py-24">
+      <p class="statement-text">{statement.map((w, i) => <><span style={fill(i)}>{w}</span>{' '}</>)}</p>
+    </div>
+  </section>
+
+  <section id="what" class="section bg-mist" aria-labelledby="what-title">
+    <div class="wrap">
+      <div class="rise grid gap-6 lg:grid-cols-12 lg:items-end">
+        <h2 id="what-title" class="text-title lg:col-span-7">What we do</h2>
+        <p class="max-w-[46ch] text-lede text-slate lg:col-span-5">Four areas of work. Use one, or hand us the whole path from registration to contract.</p>
+      </div>
+      {pillars.map((p) => (
+        <div class="phase" id={p.id}>
+          <div class="draw phase-rule" aria-hidden="true"></div>
+          <div>
+            <h3 class="text-heading">{p.title}</h3>
+            <p class="mt-2 max-w-[30ch] text-slate">{p.note}</p>
+            <p class="mt-4"><a href={p.href} class="link">{p.link}</a></p>
+          </div>
+          <ul class:list={["stagger items", p.items.length === 3 && "three"]}>
+            {p.items.map(([name, text]) => <li class="item"><h4 class="text-[1.1875rem]">{name}</h4><p class="mt-2 text-slate">{text}</p></li>)}
+          </ul>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section id="how" class="section" aria-labelledby="how-title">
+    <div class="wrap">
+      <div class="rise mb-14 grid gap-6 lg:grid-cols-12 lg:items-end">
+        <h2 id="how-title" class="text-title lg:col-span-7">How we do it</h2>
+        <p class="max-w-[46ch] text-lede text-slate lg:col-span-5">Seven stages, one team</p>
+      </div>
+      <Lifecycle />
+    </div>
+  </section>
+
+  <section id="set-asides" class="section bg-obsidian text-white" aria-labelledby="set-title">
+    <div class="wrap">
+      <h2 id="set-title" class="rise max-w-[18ch] text-title">Set-asides, in plain terms</h2>
+      <p class="mt-6 max-w-[58ch] text-lede text-haze">Some contracts are reserved for certain small businesses. We help you see which programs may fit and prepare what they ask for.</p>
+      <table class="paths mt-12">
+        <thead><tr><th scope="col">Program</th><th scope="col">Who it is for</th><th scope="col">Who decides</th></tr></thead>
+        <tbody>{pathways.map((p) => <tr><th scope="row">{p.name}</th><td>{p.who}</td><td data-label="Decided by">{p.decides}</td></tr>)}</tbody>
+      </table>
+      <p class="mt-10 max-w-[66ch] border-l-4 border-terracotta pl-5 text-haze">{disclaimer}</p>
+    </div>
+  </section>
+
+  <section id="who" class="section" aria-labelledby="who-title">
+    <div class="wrap">
+      <h2 id="who-title" class="rise max-w-[16ch] text-title">Who we help</h2>
+      <div class="stagger audiences">
+        {audiences.map((a) => (
+          <article class="audience">
+            <h3 class="text-heading">{a.name}</h3>
+            <p class="situation">{a.situation}</p>
+            <div><h4>Where we start</h4><p class="mt-1">{a.first}</p></div>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section bg-mist" aria-labelledby="principles">
+    <div class="wrap">
+      <h2 id="principles" class="rise max-w-[16ch] text-title">How we work with you</h2>
+      <dl class="principles" data-principles>
+        {principles.map(([name, text], i) => <div style={`--i:${i}`}><dt>{name}</dt><dd>{text}</dd></div>)}
+      </dl>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="faq">
+    <div class="wrap grid gap-10 lg:grid-cols-12">
+      <h2 id="faq" class="text-title lg:sticky lg:top-32 lg:col-span-4 lg:self-start">Common questions</h2>
+      <div class="lg:col-span-8">
+        {faqs.map((f) => (
+          <details class="faq border-b border-rule" name="faq">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-6 py-4.5 text-[1.25rem] font-semibold tracking-[-0.01em]">
+              {f.q}<span class="faq-mark" aria-hidden="true"></span>
+            </summary>
+            <p class="max-w-[64ch] pb-6 text-slate">{f.a}</p>
+          </details>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <ClosingCta title="Tell us what you want to bid on" body="A solicitation, a target agency or a registration you need sorted out. A few lines is enough to start." />
+</Base>
+
+<style>
+  .hero { position: relative; overflow: clip; }
+  .hero-copy { position: relative; z-index: 1; padding-block: 4.5rem 3.5rem; pointer-events: none; }
+  .hero-copy a { pointer-events: auto; }
+  .hero-planes { margin-left: clamp(1.25rem, 4vw, 3rem); }
+  @media (min-width: 64rem) {
+    .hero { display: flex; align-items: center; min-height: max(38rem, calc(100svh - 4.3rem)); }
+    .hero-copy { padding-block: 4rem; }
+    .hero-copy h1 { max-width: 50vw; }
+    .hero-copy p { max-width: 34ch; }
+    .hero-planes { position: absolute; right: 0; bottom: 0; width: min(44vw, calc(100svh - 8.5rem), 48rem); margin: 0; }
+  }
+
+  .statement-text { max-width: 32ch; font-size: clamp(1.75rem, 1.1rem + 2.4vw, 3.125rem); font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; }
+  @media (min-width: 64rem) { .statement-text { margin-left: 25%; } }
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .statement { view-timeline: --statement; }
+      .statement-text span { animation: brighten linear both; --tl: --statement; animation-timeline: var(--tl); }
+      @keyframes brighten { from { color: #737b8c; } to { color: #ffffff; } }
+    }
+  }
+
+  .phase { display: grid; gap: 1.25rem 3rem; margin-top: 2.5rem; }
+  .phase-rule { height: 8px; background: var(--color-obsidian); }
+  .items { display: grid; gap: 1px 2.5rem; }
+  .item { position: relative; padding: 1.25rem 0 1.25rem 1.5rem; }
+  .item::before { content: ''; position: absolute; left: 0; top: 1.25rem; bottom: 1.25rem; width: 3px; background: var(--color-rule); transition: background-color 220ms, scale 260ms cubic-bezier(0.4, 0, 0.2, 1); transform-origin: left; }
+  .item:hover::before { background: var(--color-terracotta); scale: 2.4 1; }
+  @media (min-width: 40rem) { .items { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 64rem) {
+    .phase { grid-template-columns: 3fr 9fr; }
+    .items.three { grid-template-columns: repeat(3, 1fr); }
+    .phase-rule { grid-column: 1 / -1; }
+  }
+
+  .audiences { display: grid; gap: 1.5rem; margin-top: 3.5rem; }
+  .audience { display: grid; gap: 1.5rem; align-content: start; padding: clamp(1.5rem, 2.6vw, 2.25rem); background: var(--color-mist); border-top: 12px solid var(--color-obsidian); transition: background-color 260ms, color 260ms, border-color 260ms; }
+  .audience h4 { font-size: 1.0625rem; font-weight: 500; letter-spacing: 0; line-height: 1.5; color: var(--color-slate); transition: color 260ms; }
+  .audience:hover { background: var(--color-obsidian); color: var(--color-white); border-color: var(--color-terracotta); }
+  .audience:hover h4 { color: var(--color-haze); }
+  .situation { font-size: var(--text-lede); }
+  @media (min-width: 60rem) {
+    .audiences { grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, auto); row-gap: 0; }
+    .audience { grid-row: span 3; grid-template-rows: subgrid; row-gap: 1.75rem; }
+  }
+
+  .paths { width: 100%; border-collapse: collapse; }
+  .paths th, .paths td { padding: 1.25rem 2.5rem 1.25rem 0; text-align: left; vertical-align: baseline; border-top: 1px solid var(--color-rule-dark); transition: background-color 200ms; }
+  .paths thead th { padding-top: 0; border: 0; font-weight: 500; color: var(--color-haze); }
+  .paths tbody th { width: 30%; font-size: var(--text-lede); font-weight: 600; letter-spacing: -0.01em; }
+  .paths tbody td:last-child { width: 24%; }
+  .paths tbody tr:first-child > * { border-top: 4px solid var(--color-white); }
+  .paths tbody tr:hover > * { background: var(--color-panel); }
+  @media (max-width: 47.99rem) {
+    .paths, .paths tbody, .paths tr, .paths th, .paths td, .paths tbody th, .paths tbody td:last-child { display: block; width: auto; }
+    .paths thead { display: none; }
+    .paths tbody tr { padding-block: 1.25rem; border-top: 1px solid var(--color-rule-dark); }
+    .paths tbody tr:first-child { border-top: 4px solid var(--color-white); }
+    .paths tbody tr:first-child > *, .paths tbody tr > * { border: 0; padding: 0; }
+    .paths tbody tr:hover > * { background: none; }
+    .paths td { margin-top: 0.375rem; }
+    .paths td[data-label] { color: var(--color-haze); }
+    .paths td[data-label]::before { content: attr(data-label) ': '; }
+  }
+
+  .principles { display: grid; gap: 2.5rem; margin-top: 3.5rem; }
+  .principles > div::before { content: ''; display: block; height: 8px; background: var(--color-obsidian); transform-origin: left; }
+  .principles dt { padding-top: 1.25rem; font-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.5rem); font-weight: 600; letter-spacing: -0.01em; line-height: 1.15; }
+  .principles dd { margin-top: 0.875rem; color: var(--color-slate); max-width: 40ch; }
+  @media (min-width: 40rem) { .principles { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 64rem) { .principles { grid-template-columns: repeat(4, 1fr); } }
+  /* Columns enter left to right. The script adds .armed, so without it, and
+     with reduced motion, everything is simply there. */
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .armed > div { --wait: 0ms; }
+    .armed > div:not(.in)::before { transform: scaleX(0); }
+    .armed > div:not(.in) > * { opacity: 0; }
+    .armed > .in::before { animation: bar 700ms cubic-bezier(0.22, 1, 0.36, 1) var(--wait) both; }
+    .armed > .in > * { animation: slide-in 700ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--wait) + 80ms) both; }
+    @media (min-width: 40rem) { .armed > :nth-child(even) { --wait: 100ms; } }
+    @media (min-width: 64rem) { .armed > :nth-child(n) { --wait: calc(var(--i) * 100ms); } }
+    @keyframes bar { from { transform: scaleX(0); } }
+    @keyframes slide-in { from { opacity: 0; transform: translateX(-16px); } }
+  }
+
+  .faq { interpolate-size: allow-keywords; }
+  .faq:first-child { border-top: 2px solid var(--color-obsidian); }
+  .faq-mark { flex: none; width: 0.875rem; height: 0.875rem; border: 2px solid var(--color-obsidian); transition: background-color 200ms, border-color 200ms, scale 260ms cubic-bezier(0.4, 0, 0.2, 1); }
+  .faq summary:hover .faq-mark { scale: 1.3; }
+  .faq[open] .faq-mark { background: var(--color-terracotta); border-color: var(--color-terracotta); }
+  @media (prefers-reduced-motion: no-preference) {
+    .faq::details-content { height: 0; overflow: clip; transition: height 320ms cubic-bezier(0.4, 0, 0.2, 1), content-visibility 320ms allow-discrete; }
+    .faq[open]::details-content { height: auto; }
+  }
+</style>
+
+<script>
+  // Each column plays once, when it scrolls into view.
+  const list = document.querySelector('[data-principles]')!;
+  const seen = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      e.target.classList.add('in');
+      seen.unobserve(e.target);
+    }
+  }, { threshold: 0.2, rootMargin: '0px 0px -10% 0px' });
+  list.classList.add('armed');
+  for (const column of list.children) seen.observe(column);
+</script>
