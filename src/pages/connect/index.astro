@@ -1,7 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import PageHead from '../../components/PageHead.astro';
-import { opportunityTypes, limits } from '../../data/connect.mjs';
+import { opportunityTypes, limits, retentionMonths } from '../../data/connect.mjs';
 import Scheduler from '../../components/Scheduler.astro';
 ---
 <Base title="Connect With Us | Brief Mason" description="Send Brief Mason a brief or book a meeting about a Federal or SLED bid, a vendor registration or end-to-end bid management.">
@@ -60,6 +60,7 @@ import Scheduler from '../../components/Scheduler.astro';
 
       <div class="mt-3">
         <p id="form-error" class="mb-6 border-l-4 border-terracotta py-1 pl-4 font-medium" role="alert" hidden></p>
+        <p class="mb-6 max-w-[60ch] text-slate">We use these details to reply to you, and delete them within {retentionMonths} months of our last contact if you do not become a client. <a href="/privacy" class="link text-obsidian">Read our privacy page</a></p>
         <button class="button w-full sm:w-auto" type="submit">Send brief</button>
       </div>
     </form>

@@ -3,9 +3,10 @@
 // site.email through Cloudflare Email Sending. Pages Functions have no email
 // binding, so this uses the REST API with the EMAIL_API_TOKEN secret.
 import { site } from '../../site.config.mjs';
-import { limits, opportunityTypes } from '../../src/data/connect.mjs';
+import { limits, opportunityTypes, retentionMonths } from '../../src/data/connect.mjs';
 
 const MAX_BYTES = 32_000;
+const KEEP_SECONDS = retentionMonths * 30 * 24 * 60 * 60;
 // An identifier, not a credential.
 const ACCOUNT_ID = '57586ca87d6f76da069e66f69b31efc5';
 const SEND_URL = `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/email/sending/send`;
@@ -105,7 +106,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
 
   const receivedAt = new Date().toISOString();
   try {
-    await env.INTAKE.put(`brief:${receivedAt}:${crypto.randomUUID()}`, JSON.stringify({ receivedAt, ...data }));
+    await env.INTAKE.put(`brief:${receivedAt}:${crypto.randomUUID()}`, JSON.stringify({ receivedAt, ...data }), { expirationTtl: KEEP_SECONDS });
   } catch (error) {
     console.error('INTAKE write failed', error);
     return fail(503, 'Your brief was not saved. Try sending it again.');

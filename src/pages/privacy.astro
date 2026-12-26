@@ -1,0 +1,101 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import { site } from '../../site.config.mjs';
+import { retentionMonths } from '../data/connect.mjs';
+
+// Change this whenever the text below changes.
+const updated = 'December 26, 2026';
+---
+<Base title="Privacy | Brief Mason" description="What Brief Mason collects through this website, why, where it is kept, how long for, and how to have it corrected or deleted.">
+  <PageHead title={['Privacy']} lede="What we collect through this website, what we do with it, and how to have it deleted." />
+
+  <div class="wrap policy">
+    <p class="text-slate">Last updated {updated}</p>
+
+    <section>
+      <h2>Who we are</h2>
+      <div>
+        <p>Brief Mason is a bid management and RFP writing firm based in India. We decide how the information described here is used. For anything about privacy, write to <a class="link" href={`mailto:${site.email}`}>{site.email}</a>.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>What we collect</h2>
+      <div>
+        <p>When you send us a brief, we receive:</p>
+        <ul>
+          <li>your name, organization and email address</li>
+          <li>the type of opportunity and your timeline</li>
+          <li>whatever you write in the notes</li>
+          <li>the date and time you sent it</li>
+        </ul>
+        <p>If you book a call, we receive the details you enter in the booking calendar and the time you choose. If you email us, we receive your address and your message.</p>
+        <p>Please leave out controlled, classified or export-restricted information. This site is not built to handle it.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>What we use it for</h2>
+      <div>
+        <p>We use it to reply to you, understand the opportunity, and prepare a scope and quote. We do this because you asked us to get in touch.</p>
+        <p>We do not sell it, use it for advertising, or add you to a mailing list.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>Cookies and tracking</h2>
+      <div>
+        <p>We do not use advertising or analytics cookies, and we do not track you across other websites.</p>
+        <p>Cloudflare, which hosts this site, processes technical details such as your IP address and browser type to deliver pages and block attacks. It may set a cookie if one is needed for security.</p>
+        <p>The booking calendar is run by Microsoft and loads only when you open the “Book a meeting” tab. Microsoft may then set its own cookies.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>Who else handles it</h2>
+      <div>
+        <p>Two companies store or process this information for us:</p>
+        <ul>
+          <li><strong>Cloudflare</strong> hosts the site, stores the briefs you send and delivers them to our inbox.</li>
+          <li><strong>Microsoft</strong> provides our email, booking calendar and video calls.</li>
+        </ul>
+        <p>We work from India, and these companies operate worldwide, so your information may be handled outside your own country. We would otherwise share it only if you ask us to or the law requires it.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>How long we keep it</h2>
+      <div>
+        <p>If you do not become a client, we delete your brief, any booking details and our emails about them within {retentionMonths} months of our last contact.</p>
+        <p>If you do become a client, we keep what we need for the work and for our tax and legal records.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>Your choices</h2>
+      <div>
+        <p>You can ask us for a copy of your information, or ask us to correct it, delete it or stop using it. Email <a class="link" href={`mailto:${site.email}`}>{site.email}</a> from the address you used, so we know the request is yours. We will reply within 30 days.</p>
+        <p>If you are not happy with our answer, you may be able to complain to the data protection authority where you live.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>Changes</h2>
+      <div>
+        <p>If we change how we handle your information, we will update this page and the date at the top.</p>
+      </div>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .policy { padding-block: clamp(3rem, 6vw, 5rem) clamp(4rem, 8vw, 7rem); }
+  section { display: grid; gap: 1rem; margin-top: 2.5rem; padding-top: 2.5rem; border-top: 1px solid var(--color-rule); }
+  h2 { font-size: var(--text-heading); }
+  section > div { display: grid; gap: 1rem; max-width: 64ch; }
+  ul { display: grid; gap: 0.5rem; padding-left: 1.25rem; list-style: disc; }
+  li::marker { color: var(--color-terracotta); }
+  strong { font-weight: 600; }
+  @media (min-width: 64rem) { section { grid-template-columns: 1fr 2fr; gap: 3rem; } }
+</style>
