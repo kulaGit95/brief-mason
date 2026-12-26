@@ -9,7 +9,7 @@
     "build": "astro check && astro build",
     "preview": "wrangler pages dev dist --kv INTAKE --port 8788 --compatibility-date 2026-12-01",
     "check:launch": "node scripts/check-launch.mjs",
-    "deploy": "npm run check:launch && npm run build && wrangler pages deploy dist"
+    "deploy": "npm run check:launch && npm run build && git push origin main"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.8",

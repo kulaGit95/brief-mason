@@ -8,7 +8,7 @@ Astro and Tailwind CSS, built to static files for Cloudflare Pages. The brief fo
 | `npm run build` | Type-checks, then builds to `dist/` |
 | `npm run preview` | Serves the build at localhost:8788 with a working form and local storage |
 | `npm run check:launch` | Fails unless `domainRegistered` is true in `site.config.mjs` |
-| `npm run deploy` | Launch check, build, then upload to Cloudflare |
+| `npm run deploy` | Launch check, build, then push committed work on `main` to GitHub. Cloudflare builds the `brief-mason` project from there. |
 
 The four service pillars live in `src/data/services.ts` and the set-aside table in `src/data/setasides.ts` (recheck it against sba.gov from time to time). The seven bid stages live in `src/data/lifecycle.ts` and feed the stepper and the services page.
 
