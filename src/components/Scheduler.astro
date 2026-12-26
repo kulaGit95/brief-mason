@@ -1,28 +1,32 @@
 ---
 import { SCHEDULER_EMBED_URL } from '../../site.config.mjs';
 
-const url: string = SCHEDULER_EMBED_URL.trim();
-if (url && !(URL.canParse(url) && new URL(url).protocol === 'https:')) {
-  throw new Error('site.config.mjs: SCHEDULER_EMBED_URL must be a full https:// URL, or empty.');
-}
+// The same page without the embed-only query, for opening in its own tab.
+const page = new URL(SCHEDULER_EMBED_URL);
+page.search = '';
 ---
-{url ? (
-  <div>
-    <h2 class="text-heading">Pick a time</h2>
-    <p class="mt-3 max-w-[60ch] text-slate">Choose a slot that suits you. The confirmation email has the meeting link.</p>
-    <!-- Lazy: the scheduler only loads once this tab is opened. -->
-    <iframe class="frame" src={url} title="Book a meeting with Brief Mason" loading="lazy"></iframe>
-    <p class="mt-4"><a href={url} class="link" target="_blank" rel="noopener">Open the scheduler in a new tab</a></p>
+<div class="card">
+  <h2 class="text-title">Book a discovery call</h2>
+  <p class="mt-5 max-w-[50ch] text-lede">Pick a 30-minute slot that works for your time zone. You’ll automatically receive a Microsoft Teams invite.</p>
+  <div class="calendar">
+    <!-- Hides the tab before the browser reaches the lazy iframe, so Microsoft's
+         calendar loads only when someone opens it. Without JavaScript it shows. -->
+    <script is:inline>document.currentScript.closest('[role=tabpanel]').hidden = location.hash !== '#meeting';</script>
+    <iframe src={SCHEDULER_EMBED_URL} title="Book a meeting with Brief Mason" width="100%" height="720" scrolling="yes" loading="lazy" style="border: 0;"></iframe>
   </div>
-) : (
-  <div class="card">
-    <h2 class="text-title">Meet us on Google Meet</h2>
-    <p class="mt-5 max-w-[50ch] text-lede text-haze">Use the form to request a time. Tell us two or three slots that suit you, with your time zone, and we will reply by email with a meeting link.</p>
-    <a href="#brief" class="button button-invert mt-9" data-request-meeting>Request a Google Meet time</a>
-  </div>
-)}
+  <p class="mt-5"><a href={page.href} class="fallback" target="_blank" rel="noopener noreferrer">Calendar not loading? Open the booking page in a new tab →</a></p>
+</div>
 
 <style>
-  .frame { display: block; width: 100%; height: max(44rem, 75svh); margin-top: 1.75rem; border: 1px solid var(--color-rule); background: var(--color-white); }
-  .card { padding: clamp(1.75rem, 5vw, 4rem); background: var(--color-obsidian); color: var(--color-white); border-top: 12px solid var(--color-terracotta); }
+  .card { --pad: clamp(1.25rem, 4vw, 3rem); padding: var(--pad); background: #0f1726; color: #ffffff; border-top: 4px solid #a85d43; border-radius: 8px; }
+  .calendar { margin-top: 2rem; background: #ffffff; border-radius: 4px; overflow: hidden; }
+  iframe { display: block; }
+  /* On phones the calendar stacks, so it is taller to avoid a second scrollbar.
+     It also needs about 320px of width, so it runs to the edges of the card. */
+  @media (max-width: 640px) {
+    .calendar { margin-inline: calc(-1 * var(--pad)); }
+    iframe { height: 820px; }
+  }
+  .fallback { color: #e09f87; text-decoration: underline; text-underline-offset: 0.3em; }
+  .fallback:hover { color: #ffffff; }
 </style>

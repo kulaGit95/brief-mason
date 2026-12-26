@@ -16,8 +16,6 @@ export const site = {
   description: `${tagline} One partner from registration and readiness through submission and contract execution.`,
 };
 
-// Scheduler shown on /connect under "Book a meeting". Paste the https embed URL
-// from Cal.com, CloudMeet or a Google Calendar appointment schedule (the URL
-// only, not the whole <iframe> tag). Leave it empty to show a card that points
-// people to the form instead.
-export const SCHEDULER_EMBED_URL = '';
+// Microsoft Bookings page embedded on /connect under "Book a meeting". If you
+// change provider, update src/pages/privacy.astro too.
+export const SCHEDULER_EMBED_URL = 'https://bookings.cloud.microsoft/book/BriefMason3@briefmason.com/?ismsaljsauthenabled';
