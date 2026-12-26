@@ -1,9 +1,9 @@
 // Shown in the footer, and opens the search, sharing and JSON-LD descriptions.
 const tagline = 'Bid management and RFP writing for US government contracts.';
 
-// Change to true once briefmason.com is registered to us. Until then
-// `npm run check:launch` fails, which also stops `npm run deploy`.
-export const domainRegistered = false;
+// briefmason.com was registered on 2026-12-26. Set this to false to make
+// `npm run check:launch` fail, which also stops `npm run deploy`.
+export const domainRegistered = true;
 
 export const site = {
   name: 'Brief Mason',

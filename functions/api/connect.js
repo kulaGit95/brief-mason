@@ -1,8 +1,14 @@
 // Cloudflare Pages Function: POST /api/connect
-// Stores each brief in the KV namespace bound as INTAKE.
+// Stores each brief in the KV namespace bound as INTAKE, then emails a copy to
+// site.email through Cloudflare Email Sending. Pages Functions have no email
+// binding, so this uses the REST API with the EMAIL_API_TOKEN secret.
+import { site } from '../../site.config.mjs';
 import { limits, opportunityTypes } from '../../src/data/connect.mjs';
 
 const MAX_BYTES = 32_000;
+// An identifier, not a credential.
+const ACCOUNT_ID = '57586ca87d6f76da069e66f69b31efc5';
+const SEND_URL = `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/email/sending/send`;
 
 function validate(form) {
   const text = (key) => String(form.get(key) ?? '').trim();
@@ -24,7 +30,43 @@ function validate(form) {
   return { data, errors };
 }
 
-export async function onRequestPost({ request, env }) {
+// Never throws: the brief is already saved, so a failed email is only logged.
+async function notify(token, data, receivedAt) {
+  if (!token) return console.error('EMAIL_API_TOKEN is not set; no alert was sent.');
+  const oneLine = (value) => value.replace(/\s+/g, ' ');
+  const message = {
+    to: site.email,
+    from: { address: `website@${new URL(site.url).hostname}`, name: `${site.name} website` },
+    subject: `New inquiry: ${oneLine(data.organization)} (${data.opportunityType})`,
+    text: [
+      `Name: ${oneLine(data.name)}`,
+      `Organization: ${oneLine(data.organization)}`,
+      `Email: ${data.email}`,
+      `Opportunity type: ${data.opportunityType}`,
+      `Timeline: ${oneLine(data.timeline)}`,
+      `Received: ${receivedAt}`,
+      '',
+      data.notes,
+    ].join('\n'),
+  };
+  // The API rejects the whole message if this address is malformed. The address
+  // is in the text either way.
+  if (/^[\w.!#$%&'*+/=?^`{|}~-]+@[a-z0-9.-]+$/i.test(data.email)) message.reply_to = data.email;
+
+  try {
+    const response = await fetch(SEND_URL, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify(message),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) console.error('Alert email was rejected', response.status, await response.text());
+  } catch (error) {
+    console.error('Alert email failed', error);
+  }
+}
+
+export async function onRequestPost({ request, env, waitUntil }) {
   const wantsJson = (request.headers.get('accept') ?? '').includes('application/json');
   const fail = (status, message, errors = {}) =>
     wantsJson
@@ -68,5 +110,7 @@ export async function onRequestPost({ request, env }) {
     console.error('INTAKE write failed', error);
     return fail(503, 'Your brief was not saved. Try sending it again.');
   }
+  // Runs after the reply, so the visitor does not wait for the email.
+  waitUntil(notify(env.EMAIL_API_TOKEN, data, receivedAt));
   return done();
 }
