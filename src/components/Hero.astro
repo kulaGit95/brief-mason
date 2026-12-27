@@ -1,0 +1,101 @@
+---
+// The homepage opening: headline, two calls to action and a sample of the
+// bid/no-bid brief clients receive. The card is an invented example and says so.
+// Do not present its contents as a live opportunity.
+const headline = ['Federal and SLED', 'Proposals'];
+const facts = [
+  ['Buyer', 'State agency'],
+  ['Scope', 'IT support services'],
+  ['Fit', 'Good match'],
+  ['Risk flag', 'Mandatory site visit'],
+];
+const steps = ['Assess', 'Plan', 'Draft', 'Review', 'Submit'];
+---
+<section class="hero bg-obsidian text-white">
+  <div class="ground" aria-hidden="true"><div class="map"></div><div class="grid-lines"></div><div class="glow"></div></div>
+
+  <div class="wrap layout">
+    <div class="copy">
+      <p class="enter eyebrow">Bid management and RFP writing</p>
+      <h1 class="headline">
+        {headline.map((line, i) => <span class="mask" style={`--n:${i + 1}`}><span>{line} </span></span>)}
+      </h1>
+      <p class="enter lede text-lede text-haze" style="--n:3">
+        We find the right opportunities, write the response and manage the bid, from registration through submission and contract execution.
+      </p>
+      <div class="enter actions" style="--n:4">
+        <a href="/connect" class="button button-accent">Connect With Us</a>
+        <a href="/services#assessment" class="button button-outline">See How We Assess Bids</a>
+      </div>
+    </div>
+
+    <figure class="enter card" style="--n:6">
+      <figcaption><span>Bid/no-bid brief</span><span class="tag">Example</span></figcaption>
+      <dl>{facts.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      <p class="verdict"><span>Recommendation</span><strong>Bid</strong></p>
+      <ol aria-label="Bid stages, with Assess complete">
+        {steps.map((s, i) => <li class:list={[i === 0 && 'done']}>{s}</li>)}
+      </ol>
+    </figure>
+  </div>
+</section>
+
+<style>
+  .hero { position: relative; isolation: isolate; overflow: clip; }
+
+  /* Back to front: state outlines, a drafting grid, then terracotta light. */
+  .ground, .ground > * { position: absolute; inset: 0; }
+  .ground { z-index: -1; }
+  .map {
+    background: url('/us-map.svg') center / max(100%, 60rem) auto no-repeat;
+    opacity: 0.17;
+    mask-image: radial-gradient(ellipse 46% 50% at 50% 48%, rgb(0 0 0 / 0.2) 35%, #000 100%);
+  }
+  .grid-lines {
+    background-image:
+      linear-gradient(to right, rgb(248 249 250 / 0.055) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(248 249 250 / 0.055) 1px, transparent 1px);
+    background-size: 4.5rem 4.5rem;
+    background-position: center top;
+  }
+  .glow {
+    background:
+      radial-gradient(46rem 34rem at 92% 8%, rgb(168 93 67 / 0.42), transparent 70%),
+      radial-gradient(38rem 30rem at 2% 96%, rgb(168 93 67 / 0.26), transparent 70%),
+      linear-gradient(to top, var(--color-obsidian), transparent 9rem);
+  }
+
+  .layout { display: grid; justify-items: center; gap: 3.5rem; padding-block: 4.5rem 4rem; }
+  .copy { text-align: center; }
+  .eyebrow { display: inline-block; padding: 0.375rem 0.875rem; border: 1px solid var(--color-terracotta); background: rgb(168 93 67 / 0.16); font-size: 1rem; font-weight: 500; }
+  .headline { margin-top: 1.75rem; font-size: clamp(2.625rem, 1rem + 6vw, 6rem); }
+  .lede { margin: 1.5rem auto 0; max-width: 46ch; }
+  .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; margin-top: 2.25rem; }
+
+  .card { width: 100%; max-width: 24rem; padding: 1.25rem; background: rgb(28 37 57 / 0.94); border: 1px solid var(--color-rule-dark); border-top: 4px solid var(--color-terracotta); font-size: 1rem; }
+  figcaption { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-weight: 600; }
+  .tag { padding: 0.0625rem 0.5rem; border: 1px solid var(--color-haze); font-size: 0.875rem; font-weight: 500; color: var(--color-haze); }
+  dl { margin-top: 0.75rem; }
+  dl > div { display: grid; grid-template-columns: 5rem 1fr; gap: 0.75rem; padding-block: 0.4375rem; border-top: 1px solid var(--color-rule-dark); }
+  dt, .verdict span { color: var(--color-haze); }
+  .verdict { display: flex; justify-content: space-between; padding: 0.5rem 0.75rem; margin-top: 0.375rem; background: var(--color-obsidian); }
+  ol { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); margin-top: 1.125rem; font-size: 0.875rem; text-align: center; color: var(--color-haze); }
+  ol::before { content: ''; position: absolute; top: 0.3125rem; left: 10%; right: 10%; height: 1px; background: var(--color-slate); }
+  li::before { content: ''; position: relative; display: block; width: 0.6875rem; height: 0.6875rem; margin: 0 auto 0.375rem; background: var(--color-slate); }
+  .done { color: var(--color-white); }
+  .done::before { background: var(--color-terracotta); }
+
+  /* Centered copy, with the card low in the right-hand column. */
+  @media (min-width: 77rem) {
+    .layout { grid-template-columns: minmax(0, 1fr) 34rem minmax(0, 1fr); gap: 1.5rem; align-items: center; min-height: max(38rem, calc(100svh - 4.8rem)); padding-block: 3.5rem; }
+    .copy { grid-column: 2; }
+    /* Sized so "Federal and SLED" fits the copy column on one line. */
+    .headline { font-size: 4.25rem; }
+    .card { align-self: end; justify-self: end; max-width: 19.5rem; }
+    ol { margin-inline: -0.75rem; }
+  }
+  @media (min-width: 88rem) {
+    .layout { grid-template-columns: minmax(0, 1fr) 37rem minmax(0, 1fr); }
+    .headline { font-size: 4.625rem; }
+  }
+</style>

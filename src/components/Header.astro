@@ -1,5 +1,6 @@
 ---
 import HeaderLogo from './HeaderLogo.astro';
+import { SIGN_IN_URL } from '../../site.config.mjs';
 
 const links = [
   { href: '/#what', label: 'What we do' },
@@ -21,7 +22,10 @@ const current = (href: string) => (path === href ? 'page' : undefined);
       {links.map((l) => (
         <a href={l.href} aria-current={current(l.href)} class="nav-link py-2 font-medium">{l.label}</a>
       ))}
-      <a href="/connect" aria-current={current('/connect')} class="button button-invert min-h-11! py-2! px-5!">Connect With Us</a>
+      <div class="flex items-center gap-3">
+        {SIGN_IN_URL && <a href={SIGN_IN_URL} class="button button-outline min-h-11! py-2! px-5!">Sign In</a>}
+        <a href="/connect" aria-current={current('/connect')} class="button button-accent min-h-11! py-2! px-5!">Connect With Us</a>
+      </div>
     </nav>
 
     <details class="menu lg:hidden">
@@ -31,7 +35,10 @@ const current = (href: string) => (path === href ? 'page' : undefined);
           {links.map((l) => (
             <li><a href={l.href} aria-current={current(l.href)} class="block py-3 text-heading font-semibold">{l.label}</a></li>
           ))}
-          <li class="py-4"><a href="/connect" aria-current={current('/connect')} class="button button-invert w-full">Connect With Us</a></li>
+          <li class="grid gap-3 py-4">
+            <a href="/connect" aria-current={current('/connect')} class="button button-accent w-full">Connect With Us</a>
+            {SIGN_IN_URL && <a href={SIGN_IN_URL} class="button button-outline w-full">Sign In</a>}
+          </li>
         </ul>
       </nav>
     </details>

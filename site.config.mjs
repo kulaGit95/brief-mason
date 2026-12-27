@@ -16,6 +16,10 @@ export const site = {
   description: `${tagline} One partner from registration and readiness through submission and contract execution.`,
 };
 
+// Client login page. While this is empty the header has no Sign In button; add a
+// full address, such as 'https://portal.example.com', and it appears.
+export const SIGN_IN_URL = '';
+
 // Microsoft Bookings page embedded on /connect under "Book a meeting". If you
 // change provider, update src/pages/privacy.astro too.
 export const SCHEDULER_EMBED_URL = 'https://bookings.cloud.microsoft/book/BriefMason3@briefmason.com/?ismsaljsauthenabled';

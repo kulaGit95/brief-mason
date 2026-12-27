@@ -1,21 +1,24 @@
 @import 'tailwindcss';
 
 @theme {
-  /* Palette B only: Tailwind's default colors are removed on purpose. */
+  /* Brand palette only: Tailwind's default colors are removed on purpose.
+     Obsidian is Deep Navy, and white is the brand Off-White. */
   --color-*: initial;
-  --color-obsidian: #0f172a;
-  --color-white: #ffffff;
-  --color-terracotta: #b4644a;
+  --color-obsidian: #0f1726;
+  --color-white: #f8f9fa;
+  --color-terracotta: #a85d43;
   /* Obsidian mixed with white, for quiet text, rules and panels. */
   --color-slate: #4b5263;
   --color-rule: #cfd1d6;
-  --color-mist: #f3f4f6;
+  --color-mist: #eceef1;
   /* The same roles on an obsidian ground. */
   --color-haze: #c3c5ca;
   --color-rule-dark: #3b4254;
   --color-panel: #1c2539;
 
   --font-sans: 'Hanken Grotesk Variable', 'Hanken Grotesk', 'Helvetica Neue', Arial, sans-serif;
+  /* The wordmark's typeface, for page headlines only. */
+  --font-serif: 'Newsreader Variable', Newsreader, Georgia, 'Times New Roman', serif;
   --radius-*: initial;
   --shadow-*: initial;
 
@@ -42,6 +45,7 @@
     line-height: 1.15;
     text-wrap: balance;
   }
+  h1 { font-family: var(--font-serif); font-weight: 500; letter-spacing: -0.02em; line-height: 1.05; }
   p { text-wrap: pretty; }
   ::selection { background: var(--color-obsidian); color: var(--color-white); }
   .bg-obsidian ::selection { background: var(--color-white); color: var(--color-obsidian); }
@@ -93,6 +97,8 @@
   .button:hover::before { transform: scaleX(1); }
   .button:disabled { opacity: 0.6; cursor: progress; }
   .button-invert { --fg: var(--color-obsidian); --bg: var(--color-white); }
+  .button-accent { --bg: var(--color-terracotta); }
+  .button-outline { --bg: var(--color-obsidian); border-color: var(--color-haze); }
 
   .link {
     font-weight: 500;
@@ -116,7 +122,7 @@
   select.field {
     appearance: none;
     padding-right: 2.75rem;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%230F172A' stroke-width='2'%3E%3Cpath d='M1 3.5 6 8.5 11 3.5'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%230F1726' stroke-width='2'%3E%3Cpath d='M1 3.5 6 8.5 11 3.5'/%3E%3C/svg%3E");
     background-position: right 1rem center;
     background-repeat: no-repeat;
     background-size: 0.75rem;

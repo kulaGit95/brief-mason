@@ -1,12 +1,10 @@
 ---
 import Base from '../layouts/Base.astro';
-import Volumes from '../components/Volumes.astro';
+import Hero from '../components/Hero.astro';
 import Lifecycle from '../components/Lifecycle.astro';
 import ClosingCta from '../components/ClosingCta.astro';
 import { pillars } from '../data/services';
 import { pathways, disclaimer } from '../data/setasides';
-
-const headline = ['Your bid', 'department for', 'Federal and SLED', 'contracts'];
 
 const statement = 'Good contractors lose government work for ordinary reasons. A registration lapses. An amendment goes unread. We run the whole bid, so yours is judged on what you can do.'.split(' ');
 // Words brighten in reading order while the statement crosses the screen.
@@ -39,24 +37,7 @@ const faqs = [
 ];
 ---
 <Base title="Brief Mason | Federal and SLED bid management and RFP writing">
-  <section class="hero bg-obsidian text-white">
-    <div class="wrap hero-copy">
-      <h1 class="text-display">
-        {headline.map((line, i) => <span class="mask" style={`--n:${i}`}><span>{line} </span></span>)}
-      </h1>
-      <p class="enter mt-8 max-w-[42ch] text-lede text-haze" style="--n:5">
-        An end-to-end bid management and RFP writing partner, from registration and readiness through submission and contract execution.
-      </p>
-      <div class="enter mt-10 flex flex-wrap items-center gap-x-8 gap-y-5" style="--n:6">
-        <a href="/connect" class="button button-invert">Connect With Us</a>
-        <a href="#how" class="link">See how we do it</a>
-      </div>
-    </div>
-    <div class="hero-planes" style="container-type: inline-size">
-      <Volumes />
-      <p class="sr-only">Illustration: broad slabs stacked slightly out of line, like the volumes of a proposal.</p>
-    </div>
-  </section>
+  <Hero />
 
   <section class="statement relative bg-obsidian text-white" aria-label="Why Brief Mason">
     <div class="wrap py-16 md:py-24">
@@ -152,25 +133,13 @@ const faqs = [
 </Base>
 
 <style>
-  .hero { position: relative; overflow: clip; }
-  .hero-copy { position: relative; z-index: 1; padding-block: 4.5rem 3.5rem; pointer-events: none; }
-  .hero-copy a { pointer-events: auto; }
-  .hero-planes { margin-left: clamp(1.25rem, 4vw, 3rem); }
-  @media (min-width: 64rem) {
-    .hero { display: flex; align-items: center; min-height: max(38rem, calc(100svh - 4.3rem)); }
-    .hero-copy { padding-block: 4rem; }
-    .hero-copy h1 { max-width: 50vw; }
-    .hero-copy p { max-width: 34ch; }
-    .hero-planes { position: absolute; right: 0; bottom: 0; width: min(44vw, calc(100svh - 8.5rem), 48rem); margin: 0; }
-  }
-
   .statement-text { max-width: 32ch; font-size: clamp(1.75rem, 1.1rem + 2.4vw, 3.125rem); font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; }
   @media (min-width: 64rem) { .statement-text { margin-left: 25%; } }
   @media (prefers-reduced-motion: no-preference) {
     @supports (animation-timeline: view()) {
       .statement { view-timeline: --statement; }
       .statement-text span { animation: brighten linear both; --tl: --statement; animation-timeline: var(--tl); }
-      @keyframes brighten { from { color: #737b8c; } to { color: #ffffff; } }
+      @keyframes brighten { from { color: #737b8c; } to { color: var(--color-white); } }
     }
   }
 
