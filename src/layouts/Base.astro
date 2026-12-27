@@ -13,6 +13,7 @@ const { title, description = site.description, noindex = false } = Astro.props;
 const path = Astro.url.pathname.replace(/(\/index)?\.html$/, '') || '/';
 const canonical = new URL(path, Astro.site).href;
 const image = new URL('/og-default.png', Astro.site).href;
+const gtmId = import.meta.env.PUBLIC_GTM_ID;
 
 const organization = {
   '@context': 'https://schema.org',
@@ -63,6 +64,16 @@ const organization = {
     <meta name="twitter:card" content="summary_large_image" />
 
     <script is:inline type="application/ld+json" set:html={JSON.stringify(organization)} />
+
+    {gtmId && (
+      <Fragment>
+        <script is:inline async src={`https://www.googletagmanager.com/gtm.js?id=${gtmId}`}></script>
+        <script is:inline>
+          window.dataLayer = window.dataLayer || [];
+          window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
+        </script>
+      </Fragment>
+    )}
   </head>
   <body class="flex min-h-dvh flex-col">
     <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:z-20 focus:bg-white focus:p-4 focus:font-medium">Skip to content</a>
