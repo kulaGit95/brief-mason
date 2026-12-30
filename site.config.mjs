@@ -12,6 +12,9 @@ export const site = {
   url: 'https://briefmason.com',
   // Published in the JSON-LD organization record.
   email: 'hello@briefmason.com',
+  // Shown in the footer. `linkedin` is also the JSON-LD `sameAs`.
+  location: 'Chennai, India',
+  linkedin: 'https://www.linkedin.com/company/brief-mason',
   tagline,
   description: `${tagline} One partner from registration and readiness through submission and contract execution.`,
 };

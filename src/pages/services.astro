@@ -6,6 +6,7 @@ import Sheet from '../components/Sheet.astro';
 import Markets from '../components/Markets.astro';
 import { stages } from '../data/lifecycle';
 import { disclaimer } from '../data/setasides';
+import { site } from '../../site.config.mjs';
 
 const reviews = [
   ['Pink team', 'Outline and early draft', 'Does the story answer the question, in the order the buyer asked it?'],
@@ -13,14 +14,58 @@ const reviews = [
   ['Gold team', 'Final package', 'Are the price, the promises and the risks ones your executives will sign?'],
 ];
 
+// Shown on the page and in the Service JSON-LD. Names and volumes match `bidVolumes` in src/data/connect.mjs.
+const retainers = [
+  {
+    name: 'Core', volume: '1–2 bids a month',
+    who: 'For small teams that bid steadily and have nobody in-house to run proposals.',
+    includes: ['Bid/no-bid assessment', 'A compliance matrix for each bid', 'Technical and management volumes', 'Compliance review and submission'],
+  },
+  {
+    name: 'Growth', volume: '3–4 bids a month',
+    who: 'For contractors with a growing pipeline and deadlines that overlap.',
+    includes: ['Everything in Core', 'One shared calendar across your active bids', 'Color-team style reviews', 'Post-submission Q&A and revised offers'],
+  },
+  {
+    name: 'Full Capture', volume: 'Scoped to your pipeline',
+    who: 'For firms that want help from finding the opportunity through to contract handoff.',
+    includes: ['Everything in Growth', 'Opportunity search and pipeline planning', 'Capture and win strategy before the RFP is released', 'Contract administration handoff'],
+  },
+];
+
+const service = {
+  '@context': 'https://schema.org',
+  '@type': 'Service',
+  '@id': `${site.url}/services#service`,
+  name: 'Federal and SLED proposal writing and bid management',
+  serviceType: 'Proposal writing',
+  url: `${site.url}/services`,
+  provider: { '@id': `${site.url}/#organization` },
+  areaServed: { '@type': 'Country', name: 'United States' },
+  hasOfferCatalog: {
+    '@type': 'OfferCatalog',
+    name: 'Standing monthly retainers',
+    itemListElement: retainers.map((r) => ({
+      '@type': 'Offer',
+      itemOffered: {
+        '@type': 'Service',
+        name: `${r.name} retainer`,
+        description: `${r.volume}. ${r.who} Includes: ${r.includes.join('; ')}.`,
+        url: `${site.url}/services#retainers`,
+      },
+    })),
+  },
+};
+
 const more = [
   { id: 'vehicles', short: 'Set-asides and vehicles' },
   { id: 'after-award', short: 'After award' },
+  { id: 'retainers', short: 'Monthly retainers' },
   { id: 'markets', short: 'Federal and SLED' },
 ];
 ---
-<Base title="Services: end-to-end Federal and SLED bid management | Brief Mason" description="Registrations, bid/no-bid analysis, win strategy, compliance matrices, technical and management volumes, reviews, submission and post-award support for Federal and SLED bids, plus set-aside and vehicle guidance.">
-  <PageHead title={['Everything between', 'you and a signed', 'contract']} lede="What we do at each stage of a Federal or SLED bid, what you receive, and what we need from you. Then set-asides, vehicles and life after award." />
+<Base title="RFP Response & Bid Management Services | Brief Mason" description="Bid/no-bid analysis, compliance matrices, technical volumes, color team reviews and submission for Federal and SLED RFPs. See what you get at each stage." schema={[service]}>
+  <PageHead eyebrow="Federal and SLED proposal services" title={['Everything between', 'you and a signed', 'contract']} lede="What we do at each stage of a Federal or SLED bid, what you receive, and what we need from you. Then set-asides, vehicles and life after award." />
 
   <div class="wrap layout">
     <nav class="toc" aria-label="Stages on this page">
@@ -115,6 +160,27 @@ const more = [
           </div>
         </div>
       </section>
+
+      <section id="retainers" class="stage" aria-labelledby="retainers-title">
+        <div class="draw stage-rule" aria-hidden="true"></div>
+        <h2 id="retainers-title" class="text-title pt-6">Standing monthly retainers</h2>
+        <p class="mt-6 max-w-[60ch] text-lede text-slate">Keep a proposal team in place from one bid to the next. Choose the level that matches how often you bid.</p>
+        <div class="retainers">
+          {retainers.map((r) => (
+            <div class="retainer">
+              <div>
+                <h3 class="text-heading">{r.name}</h3>
+                <p class="mt-1 text-slate">{r.volume}</p>
+              </div>
+              <div>
+                <p class="font-medium">{r.who}</p>
+                <ul>{r.includes.map((x) => <li>{x}</li>)}</ul>
+              </div>
+            </div>
+          ))}
+        </div>
+        <p class="mt-8"><a href="/connect" class="link">Ask which level fits</a></p>
+      </section>
     </div>
   </div>
 
@@ -138,6 +204,12 @@ const more = [
   .cols ul { margin-top: 0.625rem; }
   .cols li { position: relative; padding: 0.375rem 0 0.375rem 1.75rem; }
   .cols li::before { content: ''; position: absolute; left: 0; top: 0.85rem; width: 0.625rem; height: 0.625rem; background: var(--color-terracotta); }
+  .retainers { margin-top: 2.5rem; }
+  .retainer { display: grid; gap: 1.25rem 2rem; padding-block: 2rem; border-top: 1px solid var(--color-rule); }
+  .retainer ul { display: grid; gap: 0.25rem 2rem; margin-top: 0.75rem; }
+  .retainer li { position: relative; padding: 0.375rem 0 0.375rem 1.75rem; }
+  .retainer li::before { content: ''; position: absolute; left: 0; top: 0.85rem; width: 0.625rem; height: 0.625rem; background: var(--color-terracotta); }
+  @media (min-width: 48rem) { .retainer { grid-template-columns: 13rem 1fr; } .retainer ul { grid-template-columns: 1fr 1fr; } }
   .reviews { margin-top: 1.5rem; }
   .reviews div { display: grid; gap: 0.25rem 2rem; padding-block: 1.125rem; border-top: 1px solid var(--color-rule); }
   .reviews dt { font-weight: 600; }

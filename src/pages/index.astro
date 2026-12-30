@@ -5,6 +5,17 @@ import Lifecycle from '../components/Lifecycle.astro';
 import ClosingCta from '../components/ClosingCta.astro';
 import { pillars } from '../data/services';
 import { pathways, disclaimer } from '../data/setasides';
+import { site } from '../../site.config.mjs';
+
+const website = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  '@id': `${site.url}/#website`,
+  name: site.name,
+  url: `${site.url}/`,
+  inLanguage: 'en-US',
+  publisher: { '@id': `${site.url}/#organization` },
+};
 
 const statement = 'Good contractors lose government work for ordinary reasons. A registration lapses. An amendment goes unread. We run the whole bid, so yours is judged on what you can do.'.split(' ');
 // Words brighten in reading order while the statement crosses the screen.
@@ -36,7 +47,7 @@ const faqs = [
   { q: 'How do you handle confidential material?', a: 'We can sign a non-disclosure agreement before you share documents. Please do not put controlled or classified information in the form.' },
 ];
 ---
-<Base title="Brief Mason | Federal and SLED bid management and RFP writing">
+<Base title="Federal & SLED Proposal Writing Services | Brief Mason" description="Proposal writing and bid management for Federal and SLED contractors, from registration to signed contract, on a standing monthly retainer." schema={[website]}>
   <Hero />
 
   <section class="statement relative bg-obsidian text-white" aria-label="Why Brief Mason">
