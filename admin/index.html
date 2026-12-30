@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Command Center | Brief Mason</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='%23a85d43'%3E%3Crect x='52' y='16' width='164' height='64' rx='26'/%3E%3Crect x='16' y='96' width='184' height='64' rx='26'/%3E%3Crect x='64' y='176' width='176' height='64' rx='26'/%3E%3C/svg%3E">
+<style>
+  :root {
+    color-scheme: dark;
+    --ground: #0f1726; --text: #f8f9fa; --quiet: #c3c5ca; --bar: #c0694b; --accent: #a85d43;
+    --glass: rgb(38 53 86 / 0.42); --field: rgb(10 16 28 / 0.6); --line: rgb(195 205 225 / 0.16); --line-strong: rgb(195 205 225 / 0.42);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body {
+    min-height: 100vh; color: var(--text); font: 400 1rem/1.5 'Hanken Grotesk', 'Helvetica Neue', Arial, sans-serif;
+    background: radial-gradient(60rem 40rem at 88% -8%, rgb(168 93 67 / 0.26), transparent 65%), radial-gradient(60rem 46rem at 0% 45%, rgb(62 92 156 / 0.3), transparent 65%), var(--ground);
+    background-attachment: fixed;
+  }
+  main, header { width: 100%; max-width: 92rem; margin-inline: auto; padding-inline: clamp(1rem, 3vw, 2.5rem); }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2.5rem; padding-block: 1.5rem; }
+  h1 { display: flex; align-items: center; gap: 0.75rem; font: 500 1.625rem/1.1 Newsreader, Georgia, serif; }
+  h1 svg { width: 2rem; height: 2rem; }
+  h2 { font-size: 1.125rem; font-weight: 600; }
+  main { padding-bottom: 4rem; }
+  .glass { background: var(--glass); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(18px); }
+  [role=tablist] { display: flex; gap: 0.25rem; padding: 0.25rem; }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  [role=tab] { padding: 0.5rem 1rem; border: 0; border-radius: 10px; background: none; color: var(--quiet); }
+  [role=tab]:hover { color: var(--text); }
+  [role=tab][aria-selected=true] { background: var(--accent); color: var(--text); font-weight: 600; }
+  :focus-visible { outline: 2px solid #e2a68f; outline-offset: 2px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem 1.25rem; margin-bottom: 1.25rem; }
+  .push { margin-left: auto; }
+  .field { display: grid; gap: 0.25rem; color: var(--quiet); font-size: 0.875rem; }
+  select, input:not([type=checkbox]), textarea { padding: 0.5rem 0.625rem; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--field); color: var(--text); font-size: 1rem; }
+  .bar select, .bar input:not([type=checkbox]), .bar .button { height: 2.75rem; }
+  #search { width: 17rem; }
+  option { background: var(--ground); }
+  .button { padding: 0.5rem 1rem; border: 1px solid var(--line-strong); border-radius: 8px; background: none; }
+  .button:hover { border-color: var(--text); }
+  .button.main { background: var(--accent); border-color: var(--accent); font-weight: 600; }
+  .switch { display: flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; cursor: pointer; }
+  .switch input { appearance: none; flex: none; width: 2.5rem; height: 1.375rem; border-radius: 1rem; background: radial-gradient(circle at 0.6875rem 50%, var(--text) 0.4375rem, transparent 0.5rem), #4b5263; cursor: pointer; }
+  .switch input:checked { background: radial-gradient(circle at 1.8125rem 50%, var(--text) 0.4375rem, transparent 0.5rem), var(--accent); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+  .tile { padding: 1.125rem 1.25rem; }
+  .tile dt, .quiet { color: var(--quiet); }
+  .tile dd { margin-top: 0.25rem; font-size: 2.25rem; font-weight: 600; line-height: 1.1; }
+  .panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; padding: 1rem 1.25rem; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 0.75rem 1.25rem; text-align: left; vertical-align: top; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+  th { color: var(--quiet); font-size: 0.875rem; font-weight: 500; white-space: nowrap; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #traffic table { min-width: 56rem; }
+  #crm table { min-width: 70rem; }
+  .users { width: 26%; }
+  .meter { display: grid; grid-template-columns: 1fr 3.5rem; align-items: center; gap: 0.75rem; }
+  .meter i { height: 10px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--bar); }
+  td textarea { width: 100%; min-width: 15rem; min-height: 4.25rem; resize: vertical; font-size: 0.9375rem; }
+  td .saved { display: block; min-height: 1.3em; color: var(--quiet); font-size: 0.8125rem; }
+  td small { display: block; color: var(--quiet); font-size: 0.875rem; }
+  .busy { opacity: 0.5; transition: opacity 150ms; }
+  .message { margin-bottom: 1rem; padding: 0.75rem 1.25rem; border-left: 4px solid var(--accent); }
+  .empty { padding: 2.5rem 1.25rem; border-top: 1px solid var(--line); color: var(--quiet); }
+  .more { display: flex; justify-content: center; padding: 1rem; border-top: 1px solid var(--line); }
+  dialog { width: min(34rem, calc(100vw - 2rem)); margin: auto; padding: 1.5rem; color: var(--text); background: #1c2539; border: 1px solid var(--line-strong); border-radius: 14px; }
+  dialog::backdrop { background: rgb(5 9 17 / 0.7); }
+  dialog form { display: grid; gap: 1rem; margin-top: 1rem; }
+  dialog .actions { display: flex; justify-content: end; gap: 0.75rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1><svg viewBox="0 0 256 256" aria-hidden="true"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="46" y1="210" x2="222" y2="34"><stop stop-color="#a85d43"/><stop offset="1" stop-color="#f8f9fa"/></linearGradient></defs><g fill="url(#g)"><rect x="52" y="16" width="164" height="64" rx="26"/><rect x="16" y="96" width="184" height="64" rx="26"/><rect x="64" y="176" width="176" height="64" rx="26"/></g></svg>Command Center</h1>
+  <div class="glass" role="tablist" aria-label="Sections">
+    <button type="button" role="tab" id="tab-traffic" aria-controls="traffic" aria-selected="true">UTM &amp; Traffic Analytics</button>
+    <button type="button" role="tab" id="tab-crm" aria-controls="crm" aria-selected="false" tabindex="-1">CRM &amp; Outreach</button>
+  </div>
+</header>
+<main>
+  <section id="traffic" role="tabpanel" aria-labelledby="tab-traffic">
+    <div class="bar">
+      <label class="field">Date range
+        <select id="days"><option value="7">Last 7 days</option><option value="28" selected>Last 28 days</option><option value="90">Last 90 days</option></select>
+      </label>
+      <label class="switch" title="GA4 often cannot place a visitor in a city, so this leaves out the whole country."><input type="checkbox" role="switch" id="exclude" checked>Exclude Chennai (all of India)</label>
+    </div>
+    <p class="message glass" role="alert" id="traffic-error" hidden></p>
+    <div id="traffic-body" hidden>
+      <dl class="tiles">
+        <div class="tile glass"><dt>Active users</dt><dd id="total-users"></dd></div>
+        <div class="tile glass"><dt>Page views</dt><dd id="total-views"></dd></div>
+        <div class="tile glass"><dt>Average session</dt><dd id="total-duration"></dd></div>
+      </dl>
+      <div class="glass">
+        <div class="panel-head"><h2>Traffic by campaign link</h2><p class="quiet" id="traffic-note"></p></div>
+        <div class="scroll"><table>
+          <thead><tr><th scope="col">Source / medium</th><th scope="col">Campaign</th><th scope="col">Ad content</th><th scope="col" class="users">Active users</th><th scope="col" class="num">Page views</th><th scope="col" class="num">Average session</th></tr></thead>
+          <tbody id="traffic-rows"></tbody>
+        </table></div>
+        <p class="empty" id="traffic-empty" hidden>No visits in this range. Try a longer range, or include India.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="crm" role="tabpanel" aria-labelledby="tab-crm" hidden>
+    <div class="bar">
+      <label class="field">Status <select id="status"><option value="">All statuses</option></select></label>
+      <label class="field">Wave <select id="wave"><option value="">All waves</option></select></label>
+      <label class="field">Search <input type="search" id="search" placeholder="Name, company or email"></label>
+      <button type="button" class="button main push" id="add">Add lead</button>
+    </div>
+    <p class="message glass" role="alert" id="crm-error" hidden></p>
+    <div class="glass" id="crm-body" hidden>
+      <div class="panel-head"><h2>Leads</h2><p class="quiet" id="crm-note"></p></div>
+      <div class="scroll"><table>
+        <thead><tr><th scope="col">Lead</th><th scope="col">Source</th><th scope="col">Latest email</th><th scope="col">Status</th><th scope="col">Notes</th><th scope="col">Remove</th></tr></thead>
+        <tbody id="lead-rows"></tbody>
+      </table></div>
+      <p class="empty" id="crm-empty" hidden>No leads match. Clear the filters, add a lead, or run the outreach sync.</p>
+      <div class="more" id="more" hidden><button type="button" class="button">Show more leads</button></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="dialog" aria-labelledby="dialog-title">
+  <h2 id="dialog-title">Add lead</h2>
+  <form method="dialog" id="lead-form">
+    <label class="field">Name <input name="name" required maxlength="120"></label>
+    <label class="field">Company <input name="company" maxlength="160"></label>
+    <label class="field">Email <input name="email" type="email" maxlength="200"></label>
+    <label class="field">Source <input name="source" maxlength="80" value="manual" required></label>
+    <label class="field">Notes <textarea name="notes" rows="3" maxlength="20000"></textarea></label>
+    <p role="alert" id="form-error" hidden></p>
+    <div class="actions"><button type="button" class="button" id="cancel">Cancel</button><button type="submit" class="button main">Add lead</button></div>
+  </form>
+</dialog>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const STATUSES = ['New', 'Contacted', 'Replied', 'Proposal', 'Won', 'Lost'];
+  const PAGE = 100;
+
+  // Text always goes in as text, never as HTML: UTM tags and briefs come from strangers.
+  function el(tag, props = {}, ...children) {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children);
+    return node;
+  }
+
+  async function api(path, method = 'GET', body) {
+    let response;
+    try {
+      response = await fetch(path, { method, headers: body && { 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+    } catch {
+      // An expired Access session redirects to a sign-in page that fetch cannot follow.
+      throw new Error('Could not reach the server. Reload the page to sign in again.');
+    }
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data) throw new Error(data?.message ?? `The server answered with an error (${response.status}).`);
+    return data;
+  }
+
+  function showError(id, error) {
+    $(id).textContent = error?.message ?? '';
+    $(id).hidden = !error;
+  }
+
+  const number = (value) => value.toLocaleString('en-US');
+  function duration(seconds) {
+    const total = Math.round(seconds);
+    return total < 60 ? `${total}s` : `${Math.floor(total / 60)}m ${String(total % 60).padStart(2, '0')}s`;
+  }
+  const when = (iso) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+  // Traffic
+  let trafficCall = 0;
+  async function loadTraffic() {
+    const call = ++trafficCall;
+    $('traffic-body').classList.add('busy');
+    showError('traffic-error');
+    try {
+      const report = await api(`/api/ga4/utm?days=${$('days').value}${$('exclude').checked ? '&exclude_country=IN' : ''}`);
+      if (call !== trafficCall) return;
+      $('total-users').textContent = number(report.totals.activeUsers);
+      $('total-views').textContent = number(report.totals.screenPageViews);
+      $('total-duration').textContent = duration(report.totals.averageSessionDuration);
+      const shown = report.rows.length < report.rowCount ? `Top ${number(report.rows.length)} of ${number(report.rowCount)} rows. ` : '';
+      $('traffic-note').textContent = `${shown}Updated ${when(report.fetchedAt)}`;
+      const most = Math.max(1, ...report.rows.map((row) => row.activeUsers));
+      $('traffic-rows').replaceChildren(...report.rows.map((row) => {
+        const bar = el('i');
+        bar.style.width = `${(row.activeUsers / most) * 100}%`;
+        return el('tr', {},
+          el('td', {}, row.sessionSourceMedium), el('td', {}, row.sessionCampaignName), el('td', {}, row.sessionManualAdContent),
+          el('td', {}, el('div', { className: 'meter' }, bar, el('span', { className: 'num' }, number(row.activeUsers)))),
+          el('td', { className: 'num' }, number(row.screenPageViews)), el('td', { className: 'num' }, duration(row.averageSessionDuration)));
+      }));
+      $('traffic-empty').hidden = report.rows.length > 0;
+      $('traffic-body').hidden = false;
+    } catch (error) {
+      if (call !== trafficCall) return;
+      // Old numbers under new filters would mislead.
+      $('traffic-body').hidden = true;
+      showError('traffic-error', error);
+    }
+    $('traffic-body').classList.remove('busy');
+  }
+  $('days').addEventListener('change', loadTraffic);
+  $('exclude').addEventListener('change', loadTraffic);
+
+  // CRM
+  function leadRow(lead) {
+    const who = lead.company || lead.name;
+    const saved = el('span', { className: 'saved', role: 'status' });
+    async function save(change, control, previous) {
+      saved.textContent = 'Saving';
+      try {
+        await api(`/api/leads/${lead.id}`, 'PATCH', change);
+        Object.assign(lead, change);
+        saved.textContent = 'Saved';
+      } catch (error) {
+        // A failed status goes back; failed notes stay so the text is not lost.
+        if (previous !== undefined) control.value = previous;
+        saved.textContent = `Not saved. ${error.message}`;
+      }
+    }
+
+    const status = el('select', { ariaLabel: `Status for ${who}` }, ...STATUSES.map((s) => el('option', {}, s)));
+    status.value = lead.status;
+    status.addEventListener('change', () => save({ status: status.value }, status, lead.status));
+
+    const notes = el('textarea', { ariaLabel: `Notes for ${who}`, value: lead.notes, maxLength: 20000 });
+    notes.addEventListener('change', () => save({ notes: notes.value }, notes));
+
+    const remove = el('button', { type: 'button', className: 'button', ariaLabel: `Delete ${who}` }, 'Delete');
+    remove.addEventListener('click', async () => {
+      if (!confirm(`Delete ${who} and their outreach history? This cannot be undone.`)) return;
+      try {
+        await api(`/api/leads/${lead.id}`, 'DELETE');
+        loadLeads();
+      } catch (error) {
+        showError('crm-error', error);
+      }
+    });
+
+    const utm = [[lead.utm_source, lead.utm_medium].filter(Boolean).join(' / '), lead.utm_campaign, lead.utm_content].filter(Boolean);
+    const email = !lead.sent_status ? ['None yet'] : [
+      `${lead.sent_status}${lead.wave ? `, ${lead.wave}` : ''}`,
+      el('small', {}, lead.subject),
+      ...(lead.scheduled_at ? [el('small', {}, `Scheduled ${when(lead.scheduled_at)}`)] : []),
+      ...(lead.replied_at ? [el('small', {}, `Replied ${when(lead.replied_at)}`)] : []),
+    ];
+    return el('tr', {},
+      el('td', {}, el('strong', {}, lead.name), ...[lead.company, lead.email].filter((text) => text && text !== lead.name).map((text) => el('small', {}, text))),
+      el('td', {}, lead.source, ...utm.map((text) => el('small', {}, text)), el('small', {}, `Added ${when(lead.created_at)}`)),
+      el('td', {}, ...email), el('td', {}, status), el('td', {}, notes, saved), el('td', {}, remove));
+  }
+
+  let leadsCall = 0;
+  async function loadLeads(append = false) {
+    const call = ++leadsCall;
+    $('crm-body').classList.add('busy');
+    showError('crm-error');
+    try {
+      const query = new URLSearchParams({ status: $('status').value, wave: $('wave').value, q: $('search').value, limit: PAGE, offset: append ? $('lead-rows').children.length : 0 });
+      const { leads, total, waves } = await api(`/api/leads?${query}`);
+      if (call !== leadsCall) return;
+      const wave = $('wave').value;
+      $('wave').replaceChildren(new Option('All waves', ''), ...waves.map((name) => new Option(name, name)));
+      $('wave').value = waves.includes(wave) ? wave : '';
+      const rows = leads.map(leadRow);
+      if (append) $('lead-rows').append(...rows);
+      else $('lead-rows').replaceChildren(...rows);
+      const shown = $('lead-rows').children.length;
+      $('crm-note').textContent = `Showing ${number(shown)} of ${number(total)}`;
+      $('crm-empty').hidden = shown > 0;
+      $('more').hidden = shown >= total;
+      $('crm-body').hidden = false;
+    } catch (error) {
+      if (call !== leadsCall) return;
+      showError('crm-error', error);
+    }
+    $('crm-body').classList.remove('busy');
+  }
+  $('status').append(...STATUSES.map((s) => new Option(s, s)));
+  $('status').addEventListener('change', () => loadLeads());
+  $('wave').addEventListener('change', () => loadLeads());
+  let typing;
+  $('search').addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(loadLeads, 300); });
+  $('more').firstElementChild.addEventListener('click', () => loadLeads(true));
+
+  const form = $('lead-form');
+  $('add').addEventListener('click', () => { form.reset(); showError('form-error'); $('dialog').showModal(); });
+  $('cancel').addEventListener('click', () => $('dialog').close());
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const submit = form.querySelector('[type=submit]');
+    submit.disabled = true;
+    try {
+      await api('/api/leads', 'POST', Object.fromEntries(new FormData(form)));
+      $('dialog').close();
+      loadLeads();
+    } catch (error) {
+      showError('form-error', error);
+    }
+    submit.disabled = false;
+  });
+
+  // Tabs. Each loads its data the first time it is opened.
+  const tabs = [...document.querySelectorAll('[role=tab]')];
+  const loaders = { traffic: loadTraffic, crm: loadLeads };
+  function open(id) {
+    for (const tab of tabs) {
+      const on = tab.getAttribute('aria-controls') === id;
+      tab.setAttribute('aria-selected', on);
+      tab.tabIndex = on ? 0 : -1;
+      $(tab.getAttribute('aria-controls')).hidden = !on;
+    }
+    history.replaceState(null, '', `#${id}`);
+    loaders[id]?.();
+    delete loaders[id];
+  }
+  for (const [i, tab] of tabs.entries()) {
+    tab.addEventListener('click', () => open(tab.getAttribute('aria-controls')));
+    tab.addEventListener('keydown', (event) => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+      const next = tabs[(i + 1) % tabs.length];
+      open(next.getAttribute('aria-controls'));
+      next.focus();
+    });
+  }
+  open(location.hash === '#crm' ? 'crm' : 'traffic');
+</script>
+</body>
+</html>

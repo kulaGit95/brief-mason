@@ -18,6 +18,7 @@ The four service pillars live in `src/data/services.ts` and the set-aside table 
 2. Confirm the service copy in `src/data/lifecycle.ts` and the homepage FAQ.
 3. Create the Pages project and a KV namespace in Cloudflare, and bind the namespace to the project as `INTAKE`. Without it the form tells visitors their brief was not saved.
 4. Briefs are stored under `brief:<time>:<id>` for `retentionMonths` (`src/data/connect.mjs`), then emailed to `site.email`. For the email: onboard briefmason.com under Email Service > Email Sending, verify hello@briefmason.com as a destination address, and add an API token with the Email Sending: Edit permission to the Pages project as the secret `EMAIL_API_TOKEN`. If an email fails, the brief is still stored and the reason is in the function logs.
-5. `/connect` embeds the Microsoft Bookings page set as `SCHEDULER_EMBED_URL` in `site.config.mjs`. Manage hours, services and invites in Bookings.
+5. To add briefs to the CRM at admin.briefmason.com as well, follow `workers/admin-api/README.md`.
+6. `/connect` embeds the Microsoft Bookings page set as `SCHEDULER_EMBED_URL` in `site.config.mjs`. Manage hours, services and invites in Bookings.
 
 Brand rules are in `src/brand/brand-guide.md`.

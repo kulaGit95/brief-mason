@@ -1,7 +1,8 @@
 // Cloudflare Pages Function: POST /api/connect
-// Stores each brief in the KV namespace bound as INTAKE, then emails a copy to
-// site.email through Cloudflare Email Sending. Pages Functions have no email
-// binding, so this uses the REST API with the EMAIL_API_TOKEN secret.
+// Stores each brief in the KV namespace bound as INTAKE, adds it to the CRM
+// (workers/admin-api, bound as ADMIN_API), then emails a copy to site.email
+// through Cloudflare Email Sending. Pages Functions have no email binding, so
+// this uses the REST API with the EMAIL_API_TOKEN secret.
 import { site } from '../../site.config.mjs';
 import { bidVolumes, limits, opportunityTypes, retentionMonths } from '../../src/data/connect.mjs';
 
@@ -67,6 +68,31 @@ async function notify(token, data, receivedAt) {
   }
 }
 
+// Never throws, for the same reason. The service binding calls the Worker
+// directly, so this does not pass through Cloudflare Access.
+async function addToCrm(env, data) {
+  if (!env.ADMIN_API || !env.OUTREACH_API_KEY) return console.error('ADMIN_API or OUTREACH_API_KEY is not set; the brief was not added to the CRM.');
+  const lead = {
+    name: data.name,
+    company: data.organization,
+    email: data.email,
+    // The Worker's cleanup looks for this source.
+    source: 'connect',
+    notes: [`Opportunity type: ${data.opportunityType}`, `Expected monthly volume: ${data.bidVolume || 'Not given'}`, '', data.notes].join('\n'),
+  };
+  try {
+    const response = await env.ADMIN_API.fetch('https://admin.briefmason.com/api/leads', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${env.OUTREACH_API_KEY}`, 'content-type': 'application/json' },
+      body: JSON.stringify(lead),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) console.error('The CRM rejected the brief', response.status, await response.text());
+  } catch (error) {
+    console.error('Adding the brief to the CRM failed', error);
+  }
+}
+
 export async function onRequestPost({ request, env, waitUntil }) {
   const wantsJson = (request.headers.get('accept') ?? '').includes('application/json');
   const fail = (status, message, errors = {}) =>
@@ -111,7 +137,8 @@ export async function onRequestPost({ request, env, waitUntil }) {
     console.error('INTAKE write failed', error);
     return fail(503, 'Your brief was not saved. Try sending it again.');
   }
-  // Runs after the reply, so the visitor does not wait for the email.
+  // These run after the reply, so the visitor does not wait for them.
+  waitUntil(addToCrm(env, data));
   waitUntil(notify(env.EMAIL_API_TOKEN, data, receivedAt));
   return done();
 }

@@ -1,0 +1,25 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "brief-mason-admin",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  // Only reachable through admin.briefmason.com, where Cloudflare Access sits.
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "admin.briefmason.com", "custom_domain": true }],
+  "assets": { "directory": "../../admin", "run_worker_first": ["/api/*"] },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "brief-mason-admin",
+      // Printed by `wrangler d1 create`. An identifier, not a credential.
+      "database_id": "69c8e151-79a1-4537-a9f1-b8082106f25a",
+      "migrations_dir": "../../migrations"
+    }
+  ],
+  // Daily at 20:30 UTC (2:00 AM in Chennai): deletes expired /connect leads.
+  "triggers": { "crons": ["30 20 * * *"] },
+  // Identifiers from Cloudflare Access. The API refuses everyone until both are set.
+  "vars": { "ACCESS_TEAM_DOMAIN": "dawn-darkness-1cae.cloudflareaccess.com", "ACCESS_AUD": "53d0211c62fc30b2ab71c4dd14e729ca196054def4ad89a233beedaef5e3bb02" },
+  "observability": { "enabled": true }
+}

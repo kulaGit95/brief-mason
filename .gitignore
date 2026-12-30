@@ -6,3 +6,9 @@ dist/
 .env*
 !.env.example
 .dev.vars
+marketing/.token_cache.json
+marketing/launch-recipients.csv
+marketing/.drafts_log.csv
+marketing/preview/
+# Google service account keys for workers/admin-api
+*service-account*.json
