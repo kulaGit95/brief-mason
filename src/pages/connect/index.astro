@@ -1,8 +1,23 @@
 ---
 import Base from '../../layouts/Base.astro';
 import PageHead from '../../components/PageHead.astro';
-import { opportunityTypes, limits, retentionMonths } from '../../data/connect.mjs';
+import { bidVolumes, opportunityTypes, limits, retentionMonths } from '../../data/connect.mjs';
 import Scheduler from '../../components/Scheduler.astro';
+import { site } from '../../../site.config.mjs';
+
+const quickSubject = 'Quick 30-min connect — Proposal support inquiry';
+const quickBody = [
+  'Hi Brief Mason,',
+  '',
+  "I'd like to schedule a quick 30-minute call to discuss our upcoming federal/SLED proposal requirements and how Brief Mason's retainer model could fit.",
+  '',
+  'Let me know a couple of times that work for you.',
+  '',
+  'Best,',
+  '',
+].join('\r\n');
+// Mail apps show a literal "+" for spaces, so this avoids URLSearchParams.
+const quickEmail = `mailto:${site.email}?subject=${encodeURIComponent(quickSubject)}&body=${encodeURIComponent(quickBody)}`;
 ---
 <Base title="Connect With Us | Brief Mason" description="Send Brief Mason a brief or book a meeting about a Federal or SLED bid, a vendor registration or end-to-end bid management.">
   <PageHead title={['Connect With Us']} lede="Send a short brief, or book a meeting. Ask about a live solicitation, a registration or running your bids end to end." />
@@ -14,7 +29,8 @@ import Scheduler from '../../components/Scheduler.astro';
     </div>
 
     <section id="brief" class="panel grid gap-16 lg:grid-cols-12" role="tabpanel" aria-labelledby="tab-brief">
-    <form id="brief-form" action="/api/connect" method="post" class="grid gap-7 lg:col-span-8">
+    <div class="lg:col-span-8">
+    <form id="brief-form" action="/api/connect" method="post" class="grid gap-7">
       <div class="pair">
         <div>
           <label for="name">Name</label>
@@ -42,9 +58,12 @@ import Scheduler from '../../components/Scheduler.astro';
           <p class="error" id="opportunityType-error"></p>
         </div>
         <div>
-          <label for="timeline">Target deadline or timeline</label>
-          <input class="field" id="timeline" name="timeline" required maxlength={limits.timeline} placeholder="March 14, or next quarter" aria-describedby="timeline-error" />
-          <p class="error" id="timeline-error"></p>
+          <label for="bidVolume">Expected monthly volume <span class="font-normal text-slate">(optional)</span></label>
+          <select class="field" id="bidVolume" name="bidVolume" aria-describedby="bidVolume-error">
+            <option value="">Choose a volume</option>
+            {bidVolumes.map((v) => <option>{v}</option>)}
+          </select>
+          <p class="error" id="bidVolume-error"></p>
         </div>
       </div>
       <div>
@@ -65,12 +84,22 @@ import Scheduler from '../../components/Scheduler.astro';
       </div>
     </form>
 
+    <!-- email_off stops Cloudflare rewriting the pre-filled link. -->
+    <!--email_off-->
+    <div class="mt-10">
+      <p class="or text-slate">Or skip the form</p>
+      <a href={quickEmail} class="button button-accent mt-6 w-full sm:w-auto" data-quick-email>Draft a quick email&nbsp;→</a>
+      <p class="mt-4 text-slate">Opens your email app with a pre-filled note — or copy <span class="font-medium text-obsidian select-all">{site.email}</span>.</p>
+    </div>
+    <!--/email_off-->
+    </div>
+
     <aside class="lg:col-span-4 lg:pl-6">
       <h2 class="text-heading">What happens next</h2>
       <ol class="next mt-6">
         <li>We read your notes and reply by email.</li>
-        <li>We talk through the opportunity, your registrations and the timeline.</li>
-        <li>You get a recommended scope and a quote.</li>
+        <li>We talk through your monthly bid volume, your registrations and whether a retainer fits.</li>
+        <li>You get a recommended retainer level and what it covers each month.</li>
       </ol>
     </aside>
     </section>
@@ -112,6 +141,8 @@ import Scheduler from '../../components/Scheduler.astro';
   .field::placeholder { color: var(--color-slate); opacity: 1; }
   .error { margin-top: 0.5rem; font-weight: 500; }
   .error:empty { display: none; }
+  .or { display: flex; align-items: center; gap: 1rem; }
+  .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--color-rule); }
   .next { list-style: decimal; padding-left: 1.5rem; display: grid; gap: 1rem; color: var(--color-slate); }
   .next li { padding-left: 0.5rem; }
   .next li::marker { color: var(--color-obsidian); font-weight: 600; }
@@ -164,6 +195,14 @@ import Scheduler from '../../components/Scheduler.astro';
   list.hidden = false;
   select(fromHash(), false);
   addEventListener('hashchange', () => select(fromHash()));
+
+  // The gtag() form: GA4 only accepts a pushed `arguments` object. A plain
+  // { event } object would need its own tag in Google Tag Manager.
+  function gtag(..._: unknown[]) {
+    const w = window as Window & { dataLayer?: unknown[] };
+    (w.dataLayer ??= []).push(arguments);
+  }
+  root.querySelector('[data-quick-email]')!.addEventListener('click', () => gtag('event', 'email_button_click'));
 
   const form = document.querySelector<HTMLFormElement>('#brief-form')!;
   const button = form.querySelector<HTMLButtonElement>('button[type=submit]')!;

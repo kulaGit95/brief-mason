@@ -3,7 +3,7 @@
 // site.email through Cloudflare Email Sending. Pages Functions have no email
 // binding, so this uses the REST API with the EMAIL_API_TOKEN secret.
 import { site } from '../../site.config.mjs';
-import { limits, opportunityTypes, retentionMonths } from '../../src/data/connect.mjs';
+import { bidVolumes, limits, opportunityTypes, retentionMonths } from '../../src/data/connect.mjs';
 
 const MAX_BYTES = 32_000;
 const KEEP_SECONDS = retentionMonths * 30 * 24 * 60 * 60;
@@ -14,7 +14,7 @@ const SEND_URL = `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/em
 function validate(form) {
   const text = (key) => String(form.get(key) ?? '').trim();
   const data = Object.fromEntries(
-    ['name', 'organization', 'email', 'opportunityType', 'timeline', 'notes'].map((k) => [k, text(k)]),
+    ['name', 'organization', 'email', 'opportunityType', 'bidVolume', 'notes'].map((k) => [k, text(k)]),
   );
   const errors = {};
 
@@ -22,7 +22,7 @@ function validate(form) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) errors.email = 'Enter an email address, like name@company.com.';
   if (!data.organization) errors.organization = 'Enter your organization.';
   if (!opportunityTypes.includes(data.opportunityType)) errors.opportunityType = 'Choose an opportunity type.';
-  if (!data.timeline) errors.timeline = 'Enter a deadline or a rough timeline.';
+  if (data.bidVolume && !bidVolumes.includes(data.bidVolume)) errors.bidVolume = 'Choose a volume from the list, or leave it blank.';
   if (!data.notes) errors.notes = 'Add a few lines about what you need.';
 
   for (const [key, max] of Object.entries(limits)) {
@@ -44,7 +44,7 @@ async function notify(token, data, receivedAt) {
       `Organization: ${oneLine(data.organization)}`,
       `Email: ${data.email}`,
       `Opportunity type: ${data.opportunityType}`,
-      `Timeline: ${oneLine(data.timeline)}`,
+      `Expected monthly volume: ${data.bidVolume || 'Not given'}`,
       `Received: ${receivedAt}`,
       '',
       data.notes,
