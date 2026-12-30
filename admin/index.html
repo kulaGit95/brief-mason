@@ -4,129 +4,285 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Command Center | Brief Mason</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='%23a85d43'%3E%3Crect x='52' y='16' width='164' height='64' rx='26'/%3E%3Crect x='16' y='96' width='184' height='64' rx='26'/%3E%3Crect x='64' y='176' width='176' height='64' rx='26'/%3E%3C/svg%3E">
+<title>Brief Mason</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='%239f5532'%3E%3Crect x='52' y='16' width='164' height='64' rx='26'/%3E%3Crect x='16' y='96' width='184' height='64' rx='26'/%3E%3Crect x='64' y='176' width='176' height='64' rx='26'/%3E%3C/svg%3E">
 <style>
   :root {
-    color-scheme: dark;
-    --ground: #0f1726; --text: #f8f9fa; --quiet: #c3c5ca; --bar: #c0694b; --accent: #a85d43;
-    --glass: rgb(38 53 86 / 0.42); --field: rgb(10 16 28 / 0.6); --line: rgb(195 205 225 / 0.16); --line-strong: rgb(195 205 225 / 0.42);
+    color-scheme: light;
+    --canvas: #f6f7f9; --card: #ffffff; --line: #e5e7eb; --line-strong: #c4c9d1; --text: #111827; --quiet: #6b7280;
+    --copper: linear-gradient(135deg, #c97f57, #9f5532); --copper-ink: #9f5532; --copper-wash: #fbf1ec;
+    --indigo: linear-gradient(135deg, #6366f1, #0ea5e9); --indigo-ink: #4f46e5; --indigo-wash: #eef2ff;
+    --pad: clamp(1rem, 3vw, 2.5rem);
   }
+  /* Each app sets its own accent. */
+  [data-app=crm] { --accent: var(--copper); --ink: var(--copper-ink); --wash: var(--copper-wash); }
+  [data-app=analytics] { --accent: var(--indigo); --ink: var(--indigo-ink); --wash: var(--indigo-wash); }
   * { box-sizing: border-box; margin: 0; }
   [hidden] { display: none !important; }
-  body {
-    min-height: 100vh; color: var(--text); font: 400 1rem/1.5 'Hanken Grotesk', 'Helvetica Neue', Arial, sans-serif;
-    background: radial-gradient(60rem 40rem at 88% -8%, rgb(168 93 67 / 0.26), transparent 65%), radial-gradient(60rem 46rem at 0% 45%, rgb(62 92 156 / 0.3), transparent 65%), var(--ground);
-    background-attachment: fixed;
-  }
-  main, header { width: 100%; max-width: 92rem; margin-inline: auto; padding-inline: clamp(1rem, 3vw, 2.5rem); }
-  header { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2.5rem; padding-block: 1.5rem; }
-  h1 { display: flex; align-items: center; gap: 0.75rem; font: 500 1.625rem/1.1 Newsreader, Georgia, serif; }
-  h1 svg { width: 2rem; height: 2rem; }
-  h2 { font-size: 1.125rem; font-weight: 600; }
-  main { padding-bottom: 4rem; }
-  .glass { background: var(--glass); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(18px); }
-  [role=tablist] { display: flex; gap: 0.25rem; padding: 0.25rem; }
+  body { min-height: 100vh; background: var(--canvas); color: var(--text); font: 400 1rem/1.5 'Hanken Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; }
+  a { color: inherit; text-decoration: none; }
   button, select, input, textarea { font: inherit; color: inherit; }
   button { cursor: pointer; }
-  [role=tab] { padding: 0.5rem 1rem; border: 0; border-radius: 10px; background: none; color: var(--quiet); }
-  [role=tab]:hover { color: var(--text); }
-  [role=tab][aria-selected=true] { background: var(--accent); color: var(--text); font-weight: 600; }
-  :focus-visible { outline: 2px solid #e2a68f; outline-offset: 2px; }
+  :focus-visible { outline: 2px solid var(--indigo-ink); outline-offset: 2px; }
+  [tabindex='-1']:focus { outline: none; }
+  h1, h2 { font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; }
+  .quiet { color: var(--quiet); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  .icon { display: grid; place-items: center; flex: none; width: 1.75rem; aspect-ratio: 1; border-radius: 50%; background: var(--accent); color: #fff; }
+  .icon svg { width: 58%; aspect-ratio: 1; }
+
+  /* Launcher */
+  #launcher { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; gap: 2.5rem; min-height: 100vh; min-height: 100dvh; padding: 2.5rem var(--pad); }
+  #launcher h1 { display: grid; justify-items: center; gap: 1rem; font-size: clamp(2rem, 1.6rem + 1.6vw, 2.75rem); }
+  #launcher h1 svg { width: 4rem; height: 4rem; }
+  .apps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1.25rem; width: 100%; max-width: 54rem; }
+  .app { display: grid; align-content: start; gap: 1.25rem; padding: 2rem; transition: border-color 150ms, box-shadow 150ms; }
+  .app:hover { border-color: var(--ink); box-shadow: 0 10px 30px rgb(17 24 39 / 0.08); }
+  .app .icon { width: 4rem; border-radius: 1.125rem; }
+  .app strong { font-size: 1.5rem; font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; }
+  .pills { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .pills span { padding: 0.1875rem 0.75rem; border-radius: 1rem; background: var(--wash); color: var(--ink); font-size: 0.875rem; font-weight: 500; }
+
+  /* Workspace header */
+  header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 0.5rem 2rem; min-height: 4rem; padding-inline: var(--pad); background: var(--card); border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 0.625rem; padding-block: 0.5rem; font-size: 1.125rem; font-weight: 600; letter-spacing: -0.015em; white-space: nowrap; }
+  .brand svg { width: 1.75rem; height: 1.75rem; }
+  nav { display: flex; gap: 0.25rem; overflow-x: auto; padding: 0.25rem; }
+  nav a { padding: 0.4375rem 0.875rem; border-radius: 8px; color: var(--quiet); font-weight: 500; white-space: nowrap; }
+  nav a:hover { color: var(--text); }
+  nav a[aria-current] { background: var(--wash); color: var(--ink); }
+  .trigger { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; padding: 0.3125rem 0.875rem 0.3125rem 0.3125rem; border: 1px solid var(--line); border-radius: 2rem; background: var(--card); font-weight: 500; white-space: nowrap; }
+  .trigger:hover { border-color: var(--line-strong); }
+
+  #switcher { inset: 4.25rem var(--pad) auto auto; width: min(20rem, calc(100vw - 2 * var(--pad))); padding: 0; color: var(--text); background: rgb(255 255 255 / 0.72); backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6); border: 1px solid rgb(17 24 39 / 0.1); border-radius: 18px; box-shadow: 0 18px 50px rgb(17 24 39 / 0.18); }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem; padding: 0.75rem; }
+  .tiles a { display: grid; justify-items: center; gap: 0.625rem; padding: 1rem 0.5rem; border-radius: 12px; font-size: 0.9375rem; font-weight: 500; text-align: center; }
+  .tiles a:hover, .all:hover { background: rgb(17 24 39 / 0.06); }
+  .tiles .icon { position: relative; width: 4rem; }
+  .check { display: none; position: absolute; right: -0.25rem; bottom: -0.25rem; place-items: center; width: 1.5rem; height: 1.5rem; border: 2px solid #fff; border-radius: 50%; background: #047857; }
+  .tiles .check svg { width: 0.75rem; }
+  .tiles a[aria-current] .check { display: grid; }
+  .all { display: block; margin: 0 0.5rem 0.5rem; padding: 0.625rem 0.75rem; border-radius: 10px; font-size: 0.9375rem; }
+  .tiles + .all { position: relative; margin-top: 0.5rem; }
+  .tiles + .all::before { content: ''; position: absolute; inset: -0.5rem 0.25rem auto; border-top: 1px solid rgb(17 24 39 / 0.1); }
+
+  /* Views */
+  main { width: 100%; max-width: 92rem; margin-inline: auto; padding: 2rem var(--pad) 4rem; }
+  main h1 { margin-bottom: 1.25rem; font-size: 1.75rem; }
+  h2 { font-size: 1.125rem; }
   .bar { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem 1.25rem; margin-bottom: 1.25rem; }
   .push { margin-left: auto; }
   .field { display: grid; gap: 0.25rem; color: var(--quiet); font-size: 0.875rem; }
-  select, input:not([type=checkbox]), textarea { padding: 0.5rem 0.625rem; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--field); color: var(--text); font-size: 1rem; }
+  select, input:not([type=checkbox]), textarea { max-width: 100%; padding: 0.5rem 0.625rem; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--card); color: var(--text); font-size: 1rem; }
   .bar select, .bar input:not([type=checkbox]), .bar .button { height: 2.75rem; }
   #search { width: 17rem; }
-  option { background: var(--ground); }
-  .button { padding: 0.5rem 1rem; border: 1px solid var(--line-strong); border-radius: 8px; background: none; }
-  .button:hover { border-color: var(--text); }
-  .button.main { background: var(--accent); border-color: var(--accent); font-weight: 600; }
+  .button { padding: 0.5rem 1rem; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--card); font-weight: 500; }
+  .button:hover { border-color: var(--quiet); }
+  .button.main { background: var(--copper-ink); border-color: var(--copper-ink); color: #fff; }
+  .button.main:hover { background: #874628; }
   .switch { display: flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; cursor: pointer; }
-  .switch input { appearance: none; flex: none; width: 2.5rem; height: 1.375rem; border-radius: 1rem; background: radial-gradient(circle at 0.6875rem 50%, var(--text) 0.4375rem, transparent 0.5rem), #4b5263; cursor: pointer; }
-  .switch input:checked { background: radial-gradient(circle at 1.8125rem 50%, var(--text) 0.4375rem, transparent 0.5rem), var(--accent); }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem; margin-bottom: 1rem; }
-  .tile { padding: 1.125rem 1.25rem; }
-  .tile dt, .quiet { color: var(--quiet); }
-  .tile dd { margin-top: 0.25rem; font-size: 2.25rem; font-weight: 600; line-height: 1.1; }
+  .switch input { appearance: none; flex: none; width: 2.5rem; height: 1.375rem; border-radius: 1rem; background: radial-gradient(circle at 0.6875rem 50%, #fff 0.4375rem, transparent 0.5rem), #858c99; cursor: pointer; }
+  .switch input:checked { background: radial-gradient(circle at 1.8125rem 50%, #fff 0.4375rem, transparent 0.5rem), var(--indigo-ink); }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+  .kpi { padding: 1.25rem 1.375rem; border-radius: 12px; }
+  .kpi dt { color: #374151; }
+  .kpi dd { margin-top: 0.25rem; font-size: 2.25rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
+  .kpi.sky { background: linear-gradient(135deg, #e0e7ff, #e0f2fe); }
+  .kpi.amber { background: linear-gradient(135deg, #fef3c7, #ffedd5); }
+  .kpi.emerald { background: linear-gradient(135deg, #d1fae5, #ecfdf5); }
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 1rem; margin-bottom: 1rem; }
   .panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; padding: 1rem 1.25rem; }
+  .ranks { padding: 0 1.25rem 1.25rem; list-style: none; display: grid; gap: 0.875rem; }
+  .ranks li { display: grid; gap: 0.25rem; }
+  .ranks div { display: flex; justify-content: space-between; gap: 1rem; overflow-wrap: anywhere; }
   .scroll { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; }
   th, td { padding: 0.75rem 1.25rem; text-align: left; vertical-align: top; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
   th { color: var(--quiet); font-size: 0.875rem; font-weight: 500; white-space: nowrap; }
   .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  #traffic table { min-width: 56rem; }
-  #crm table { min-width: 70rem; }
-  .users { width: 26%; }
+  .wide { width: 28%; }
   .meter { display: grid; grid-template-columns: 1fr 3.5rem; align-items: center; gap: 0.75rem; }
-  .meter i { height: 10px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--bar); }
-  td textarea { width: 100%; min-width: 15rem; min-height: 4.25rem; resize: vertical; font-size: 0.9375rem; }
+  .fill { display: block; height: 10px; min-width: 2px; border-radius: 0 4px 4px 0; background: #6366f1; }
+  td textarea { width: 100%; min-width: 13rem; min-height: 4.25rem; resize: vertical; font-size: 0.9375rem; }
   td .saved { display: block; min-height: 1.3em; color: var(--quiet); font-size: 0.8125rem; }
   td small { display: block; color: var(--quiet); font-size: 0.875rem; }
   .busy { opacity: 0.5; transition: opacity 150ms; }
-  .message { margin-bottom: 1rem; padding: 0.75rem 1.25rem; border-left: 4px solid var(--accent); }
+  .message { margin-bottom: 1rem; padding: 0.75rem 1.25rem; border-color: #fecaca; background: #fef2f2; color: #991b1b; }
   .empty { padding: 2.5rem 1.25rem; border-top: 1px solid var(--line); color: var(--quiet); }
   .more { display: flex; justify-content: center; padding: 1rem; border-top: 1px solid var(--line); }
-  dialog { width: min(34rem, calc(100vw - 2rem)); margin: auto; padding: 1.5rem; color: var(--text); background: #1c2539; border: 1px solid var(--line-strong); border-radius: 14px; }
-  dialog::backdrop { background: rgb(5 9 17 / 0.7); }
+
+  /* Placeholders */
+  .stub { margin-bottom: 1.5rem; padding-bottom: 1.25rem; }
+  .stub > p { padding: 0 1.25rem 1rem; max-width: 70ch; color: var(--quiet); }
+  .tag { padding: 0.125rem 0.625rem; border: 1px dashed var(--line-strong); border-radius: 1rem; color: var(--quiet); font-size: 0.8125rem; }
+  .stages { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.75rem, 1fr)); gap: 0.75rem; padding: 0 1.25rem; list-style: none; }
+  .stages li { min-height: 5rem; padding: 0.625rem 0.75rem; border: 1px dashed var(--line-strong); border-radius: 8px; font-size: 0.9375rem; font-weight: 500; }
+  .stages li span::before { content: ''; display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.5rem; border-radius: 50%; background: var(--dot, var(--ink)); }
+  .won { --dot: #059669; } .lost { --dot: #9ca3af; } .hold { --dot: #d97706; }
+  .stages.tall li { min-height: 11rem; }
+
+  dialog { width: min(34rem, calc(100vw - 2rem)); margin: auto; padding: 1.5rem; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 24px 60px rgb(17 24 39 / 0.2); }
+  dialog::backdrop { background: rgb(17 24 39 / 0.35); }
   dialog form { display: grid; gap: 1rem; margin-top: 1rem; }
   dialog .actions { display: flex; justify-content: end; gap: 0.75rem; }
+
+  @media (max-width: 56rem) {
+    header { flex-wrap: wrap; padding-block: 0.375rem; }
+    nav { order: 1; width: calc(100% + 0.5rem); margin-inline: -0.25rem; }
+  }
+  /* Tables become one block per row, each value beside its column name. */
+  @media (max-width: 60rem) {
+    table, tbody, tr, td { display: block; }
+    thead { display: none; }
+    tr { padding: 0.875rem 1.25rem; border-top: 1px solid var(--line); }
+    td { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 0.75rem; padding: 0.3125rem 0; border: 0; text-align: left; }
+    td::before { content: attr(data-label); text-align: left; color: var(--quiet); font-size: 0.875rem; }
+    td textarea { min-width: 0; }
+    td .button { justify-self: start; }
+  }
+  @media (max-width: 30rem) {
+    .bar .field:has(#search), #search { width: 100%; }
+    .app { padding: 1.5rem; }
+    nav { gap: 0; }
+    nav a { padding-inline: 0.5rem; font-size: 0.9375rem; }
+    .stages.tall li { min-height: 5rem; }
+    .trigger { font-size: 0.9375rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
-<header>
-  <h1><svg viewBox="0 0 256 256" aria-hidden="true"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="46" y1="210" x2="222" y2="34"><stop stop-color="#a85d43"/><stop offset="1" stop-color="#f8f9fa"/></linearGradient></defs><g fill="url(#g)"><rect x="52" y="16" width="164" height="64" rx="26"/><rect x="16" y="96" width="184" height="64" rx="26"/><rect x="64" y="176" width="176" height="64" rx="26"/></g></svg>Command Center</h1>
-  <div class="glass" role="tablist" aria-label="Sections">
-    <button type="button" role="tab" id="tab-traffic" aria-controls="traffic" aria-selected="true">UTM &amp; Traffic Analytics</button>
-    <button type="button" role="tab" id="tab-crm" aria-controls="crm" aria-selected="false" tabindex="-1">CRM &amp; Outreach</button>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs><linearGradient id="copper" gradientUnits="userSpaceOnUse" x1="16" y1="16" x2="240" y2="240"><stop stop-color="#c97f57"/><stop offset="1" stop-color="#9f5532"/></linearGradient></defs>
+  <symbol id="mark" viewBox="0 0 256 256"><g fill="url(#copper)"><rect x="52" y="16" width="164" height="64" rx="26"/><rect x="16" y="96" width="184" height="64" rx="26"/><rect x="64" y="176" width="176" height="64" rx="26"/></g></symbol>
+  <symbol id="crm-icon" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.6c2.1.8 3.5 2.7 3.5 5.4"/></g></symbol>
+  <symbol id="analytics-icon" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M5 19v-5M12 19V5M19 19v-9"/></symbol>
+  <symbol id="check-icon" viewBox="0 0 24 24"><path fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="m4 13 5 5L20 6"/></symbol>
+</svg>
+
+<div id="launcher" tabindex="-1" hidden>
+  <h1><svg aria-hidden="true"><use href="#mark"/></svg>Brief Mason</h1>
+  <div class="apps">
+    <a class="app card" data-app="crm" href="#crm/sales"><span class="icon"><svg aria-hidden="true"><use href="#crm-icon"/></svg></span><strong>CRM</strong><span class="pills"><span>Sales</span> <span>Customers</span> <span>RFPs</span></span></a>
+    <a class="app card" data-app="analytics" href="#analytics/overview"><span class="icon"><svg aria-hidden="true"><use href="#analytics-icon"/></svg></span><strong>UTM &amp; Analytics</strong><span class="pills"><span>Overview</span> <span>Campaigns</span> <span>Sources</span> <span>Funnels</span></span></a>
   </div>
-</header>
-<main>
-  <section id="traffic" role="tabpanel" aria-labelledby="tab-traffic">
-    <div class="bar">
-      <label class="field">Date range
-        <select id="days"><option value="7">Last 7 days</option><option value="28" selected>Last 28 days</option><option value="90">Last 90 days</option></select>
-      </label>
-      <label class="switch" title="GA4 often cannot place a visitor in a city, so this leaves out the whole country."><input type="checkbox" role="switch" id="exclude" checked>Exclude Chennai (all of India)</label>
+</div>
+
+<div id="workspace" hidden>
+  <header>
+    <a class="brand" href="#" aria-label="Brief Mason, all apps"><svg aria-hidden="true"><use href="#mark"/></svg>Brief Mason</a>
+    <nav id="views"></nav>
+    <button type="button" class="trigger" popovertarget="switcher"><span class="icon"><svg aria-hidden="true"><use id="trigger-icon"/></svg></span><span id="trigger-name"></span></button>
+  </header>
+  <div id="switcher" popover role="group" aria-label="Switch app">
+    <div class="tiles">
+      <a data-app="crm" href="#crm/sales"><span class="icon"><svg aria-hidden="true"><use href="#crm-icon"/></svg><span class="check"><svg aria-hidden="true"><use href="#check-icon"/></svg></span></span>CRM</a>
+      <a data-app="analytics" href="#analytics/overview"><span class="icon"><svg aria-hidden="true"><use href="#analytics-icon"/></svg><span class="check"><svg aria-hidden="true"><use href="#check-icon"/></svg></span></span>UTM &amp; Analytics</a>
     </div>
-    <p class="message glass" role="alert" id="traffic-error" hidden></p>
-    <div id="traffic-body" hidden>
-      <dl class="tiles">
-        <div class="tile glass"><dt>Active users</dt><dd id="total-users"></dd></div>
-        <div class="tile glass"><dt>Page views</dt><dd id="total-views"></dd></div>
-        <div class="tile glass"><dt>Average session</dt><dd id="total-duration"></dd></div>
-      </dl>
-      <div class="glass">
-        <div class="panel-head"><h2>Traffic by campaign link</h2><p class="quiet" id="traffic-note"></p></div>
+    <a class="all" href="#">All Apps Launcher…</a>
+  </div>
+
+  <main id="main" tabindex="-1">
+    <h1 id="view-title"></h1>
+
+    <section data-view="crm/sales" hidden>
+      <div class="card stub">
+        <div class="panel-head"><h2>Pipeline</h2><span class="tag">Placeholder</span></div>
+        <p>Deals will appear here once these stages are in the database. Until then, leads below use their current statuses.</p>
+        <ol class="stages"><li class=""><span>New</span></li><li class=""><span>Contacted</span></li><li class=""><span>Lead</span></li><li class=""><span>Prospect</span></li><li class=""><span>Hot Pursuit</span></li><li class="won"><span>Closed Won</span></li><li class="lost"><span>Closed Lost</span></li></ol>
+      </div>
+      <div class="bar">
+        <label class="field">Status <select id="status"><option value="">All statuses</option></select></label>
+        <label class="field">Wave <select id="wave"><option value="">All waves</option></select></label>
+        <label class="field">Search <input type="search" id="search" placeholder="Name, company or email"></label>
+        <button type="button" class="button main push" id="add">Add lead</button>
+      </div>
+      <p class="message card" role="alert" id="crm-error" hidden></p>
+      <div class="card" id="crm-body" hidden>
+        <div class="panel-head"><h2>Leads</h2><p class="quiet" id="crm-note"></p></div>
         <div class="scroll"><table>
-          <thead><tr><th scope="col">Source / medium</th><th scope="col">Campaign</th><th scope="col">Ad content</th><th scope="col" class="users">Active users</th><th scope="col" class="num">Page views</th><th scope="col" class="num">Average session</th></tr></thead>
-          <tbody id="traffic-rows"></tbody>
+          <thead><tr><th scope="col">Lead</th><th scope="col">Source</th><th scope="col">Latest email</th><th scope="col">Status</th><th scope="col">Notes</th><th scope="col">Remove</th></tr></thead>
+          <tbody id="lead-rows"></tbody>
         </table></div>
+        <p class="empty" id="crm-empty" hidden>No leads match. Clear the filters, add a lead, or run the outreach sync.</p>
+        <div class="more" id="more" hidden><button type="button" class="button">Show more leads</button></div>
+      </div>
+    </section>
+
+    <section data-view="crm/customers" hidden>
+      <p class="message card" role="alert" id="customers-error" hidden></p>
+      <div class="card stub" id="customers-body" hidden>
+        <div class="panel-head"><h2>Closed-won accounts</h2><p class="quiet" id="customers-note"></p></div>
+        <table id="customers-table">
+          <thead><tr><th scope="col">Account</th><th scope="col">Contact</th></tr></thead>
+          <tbody id="customer-rows"></tbody>
+        </table>
+        <p class="empty" id="customers-empty" hidden>No clients yet. Leads you mark as Won in Sales appear here.</p>
+      </div>
+      <div class="card stub">
+        <div class="panel-head"><h2>SharePoint contract folders</h2><span class="tag">Placeholder</span></div>
+        <p>Each account will link to its contract folder here. SharePoint is not connected yet.</p>
+      </div>
+    </section>
+
+    <section data-view="crm/rfps" hidden>
+      <div class="card stub">
+        <div class="panel-head"><h2>Pursuit pipeline</h2><span class="tag">Placeholder</span></div>
+        <p>RFPs will move through these stages. The database has nowhere to store them yet.</p>
+        <ol class="stages tall"><li class=""><span>Review</span></li><li class=""><span>In-Progress</span></li><li class="hold"><span>On Hold</span></li><li class=""><span>Submitted</span></li><li class="lost"><span>Disqualified</span></li><li class="won"><span>Won</span></li><li class="lost"><span>Lost</span></li></ol>
+      </div>
+    </section>
+
+    <div id="analytics-live" hidden>
+      <div class="bar">
+        <label class="field">Date range
+          <select id="days"><option value="7">Last 7 days</option><option value="28" selected>Last 28 days</option><option value="90">Last 90 days</option></select>
+        </label>
+        <label class="switch" title="GA4 often cannot place a visitor in a city, so this leaves out the whole country."><input type="checkbox" role="switch" id="exclude" checked>Exclude Chennai (all of India)</label>
+      </div>
+      <p class="message card" role="alert" id="traffic-error" hidden></p>
+      <div id="traffic-body" hidden>
+        <section data-view="analytics/overview" hidden>
+          <dl class="kpis">
+            <div class="kpi sky"><dt>Active users</dt><dd id="total-users"></dd></div>
+            <div class="kpi amber"><dt>Page views</dt><dd id="total-views"></dd></div>
+            <div class="kpi emerald"><dt>Average session</dt><dd id="total-duration"></dd></div>
+          </dl>
+          <div class="pair">
+            <div class="card"><div class="panel-head"><h2>Top sources</h2><span class="quiet">Page views</span></div><ol class="ranks" id="top-sources"></ol></div>
+            <div class="card"><div class="panel-head"><h2>Top campaigns</h2><span class="quiet">Page views</span></div><ol class="ranks" id="top-campaigns"></ol></div>
+          </div>
+        </section>
+        <section class="card" data-view="analytics/campaigns" hidden>
+          <div class="panel-head"><h2>Traffic by campaign link</h2></div>
+          <div class="scroll"><table>
+            <thead><tr><th scope="col">Source / medium</th><th scope="col">Campaign</th><th scope="col">Ad content</th><th scope="col" class="wide">Active users</th><th scope="col" class="num">Page views</th><th scope="col" class="num">Average session</th></tr></thead>
+            <tbody id="traffic-rows"></tbody>
+          </table></div>
+        </section>
+        <section class="card" data-view="analytics/sources" hidden>
+          <div class="panel-head"><h2>Page views by source</h2></div>
+          <div class="scroll"><table>
+            <thead><tr><th scope="col">Source / medium</th><th scope="col" class="wide">Page views</th><th scope="col" class="num">Share of views</th><th scope="col" class="num">Campaigns</th></tr></thead>
+            <tbody id="source-rows"></tbody>
+          </table></div>
+        </section>
         <p class="empty" id="traffic-empty" hidden>No visits in this range. Try a longer range, or include India.</p>
+        <p class="quiet" id="traffic-note" style="margin-top:1rem"></p>
       </div>
     </div>
-  </section>
 
-  <section id="crm" role="tabpanel" aria-labelledby="tab-crm" hidden>
-    <div class="bar">
-      <label class="field">Status <select id="status"><option value="">All statuses</option></select></label>
-      <label class="field">Wave <select id="wave"><option value="">All waves</option></select></label>
-      <label class="field">Search <input type="search" id="search" placeholder="Name, company or email"></label>
-      <button type="button" class="button main push" id="add">Add lead</button>
-    </div>
-    <p class="message glass" role="alert" id="crm-error" hidden></p>
-    <div class="glass" id="crm-body" hidden>
-      <div class="panel-head"><h2>Leads</h2><p class="quiet" id="crm-note"></p></div>
-      <div class="scroll"><table>
-        <thead><tr><th scope="col">Lead</th><th scope="col">Source</th><th scope="col">Latest email</th><th scope="col">Status</th><th scope="col">Notes</th><th scope="col">Remove</th></tr></thead>
-        <tbody id="lead-rows"></tbody>
-      </table></div>
-      <p class="empty" id="crm-empty" hidden>No leads match. Clear the filters, add a lead, or run the outreach sync.</p>
-      <div class="more" id="more" hidden><button type="button" class="button">Show more leads</button></div>
-    </div>
-  </section>
-</main>
+    <section data-view="analytics/funnels" hidden>
+      <div class="card stub">
+        <div class="panel-head"><h2>Visit to client</h2><span class="tag">Placeholder</span></div>
+        <p>This will show how many visitors reach each step. The GA4 report does not include these steps yet.</p>
+        <ol class="stages tall"><li class=""><span>Visit</span></li><li class=""><span>Connect page</span></li><li class=""><span>Brief sent</span></li><li class="won"><span>Closed Won</span></li></ol>
+      </div>
+    </section>
+
+    <p class="quiet" role="status" id="loading" hidden>Loading</p>
+  </main>
+</div>
 
 <dialog id="dialog" aria-labelledby="dialog-title">
   <h2 id="dialog-title">Add lead</h2>
@@ -151,6 +307,15 @@
     const node = Object.assign(document.createElement(tag), props);
     node.append(...children);
     return node;
+  }
+
+  // `labels` name each value when a narrow screen drops the column headings.
+  const row = (labels, ...cells) => el('tr', {}, ...cells.map((cell, i) => { cell.dataset.label = labels[i]; return cell; }));
+  const td = (...children) => el('td', {}, el('div', {}, ...children));
+  function bar(value, most) {
+    const fill = el('span', { className: 'fill' });
+    fill.style.width = `${(value / most) * 100}%`;
+    return fill;
   }
 
   async function api(path, method = 'GET', body) {
@@ -178,7 +343,47 @@
   }
   const when = (iso) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
-  // Traffic
+  // UTM & Analytics. One report feeds Overview, Campaigns and Sources.
+  // Page views can be added up across rows. Active users cannot, because one
+  // person can appear in several, so grouped lists only use page views.
+  function viewsBy(rows, key) {
+    const groups = new Map();
+    for (const item of rows) {
+      const group = groups.get(item[key]) ?? { name: item[key], views: 0, campaigns: new Set() };
+      group.views += item.screenPageViews;
+      group.campaigns.add(item.sessionCampaignName);
+      groups.set(item[key], group);
+    }
+    return [...groups.values()].sort((a, b) => b.views - a.views);
+  }
+  const ranking = (groups) => groups.slice(0, 5).map((group) => el('li', {},
+    el('div', {}, el('span', {}, group.name), el('strong', { className: 'num' }, number(group.views))), bar(group.views, groups[0].views || 1)));
+
+  function renderTraffic({ rows, rowCount, totals, fetchedAt }) {
+    $('total-users').textContent = number(totals.activeUsers);
+    $('total-views').textContent = number(totals.screenPageViews);
+    $('total-duration').textContent = duration(totals.averageSessionDuration);
+    const shown = rows.length < rowCount ? `Based on the top ${number(rows.length)} of ${number(rowCount)} rows. ` : '';
+    $('traffic-note').textContent = `${shown}Updated ${when(fetchedAt)}`;
+
+    const sources = viewsBy(rows, 'sessionSourceMedium');
+    $('top-sources').replaceChildren(...ranking(sources));
+    $('top-campaigns').replaceChildren(...ranking(viewsBy(rows, 'sessionCampaignName')));
+
+    const mostUsers = Math.max(1, ...rows.map((item) => item.activeUsers));
+    $('traffic-rows').replaceChildren(...rows.map((item) => row(['Source', 'Campaign', 'Ad content', 'Active users', 'Page views', 'Avg. session'],
+      td(item.sessionSourceMedium), td(item.sessionCampaignName), td(item.sessionManualAdContent),
+      el('td', {}, el('div', { className: 'meter' }, bar(item.activeUsers, mostUsers), el('span', { className: 'num' }, number(item.activeUsers)))),
+      el('td', { className: 'num' }, number(item.screenPageViews)), el('td', { className: 'num' }, duration(item.averageSessionDuration)))));
+
+    const allViews = sources.reduce((sum, source) => sum + source.views, 0) || 1;
+    $('source-rows').replaceChildren(...sources.map((source) => row(['Source', 'Page views', 'Share', 'Campaigns'],
+      td(source.name),
+      el('td', {}, el('div', { className: 'meter' }, bar(source.views, sources[0].views || 1), el('span', { className: 'num' }, number(source.views)))),
+      el('td', { className: 'num' }, `${Math.round((source.views / allViews) * 100)}%`), el('td', { className: 'num' }, number(source.campaigns.size)))));
+    $('traffic-empty').hidden = rows.length > 0;
+  }
+
   let trafficCall = 0;
   async function loadTraffic() {
     const call = ++trafficCall;
@@ -187,21 +392,7 @@
     try {
       const report = await api(`/api/ga4/utm?days=${$('days').value}${$('exclude').checked ? '&exclude_country=IN' : ''}`);
       if (call !== trafficCall) return;
-      $('total-users').textContent = number(report.totals.activeUsers);
-      $('total-views').textContent = number(report.totals.screenPageViews);
-      $('total-duration').textContent = duration(report.totals.averageSessionDuration);
-      const shown = report.rows.length < report.rowCount ? `Top ${number(report.rows.length)} of ${number(report.rowCount)} rows. ` : '';
-      $('traffic-note').textContent = `${shown}Updated ${when(report.fetchedAt)}`;
-      const most = Math.max(1, ...report.rows.map((row) => row.activeUsers));
-      $('traffic-rows').replaceChildren(...report.rows.map((row) => {
-        const bar = el('i');
-        bar.style.width = `${(row.activeUsers / most) * 100}%`;
-        return el('tr', {},
-          el('td', {}, row.sessionSourceMedium), el('td', {}, row.sessionCampaignName), el('td', {}, row.sessionManualAdContent),
-          el('td', {}, el('div', { className: 'meter' }, bar, el('span', { className: 'num' }, number(row.activeUsers)))),
-          el('td', { className: 'num' }, number(row.screenPageViews)), el('td', { className: 'num' }, duration(row.averageSessionDuration)));
-      }));
-      $('traffic-empty').hidden = report.rows.length > 0;
+      renderTraffic(report);
       $('traffic-body').hidden = false;
     } catch (error) {
       if (call !== trafficCall) return;
@@ -214,7 +405,7 @@
   $('days').addEventListener('change', loadTraffic);
   $('exclude').addEventListener('change', loadTraffic);
 
-  // CRM
+  // CRM: Sales
   function leadRow(lead) {
     const who = lead.company || lead.name;
     const saved = el('span', { className: 'saved', role: 'status' });
@@ -256,10 +447,10 @@
       ...(lead.scheduled_at ? [el('small', {}, `Scheduled ${when(lead.scheduled_at)}`)] : []),
       ...(lead.replied_at ? [el('small', {}, `Replied ${when(lead.replied_at)}`)] : []),
     ];
-    return el('tr', {},
-      el('td', {}, el('strong', {}, lead.name), ...[lead.company, lead.email].filter((text) => text && text !== lead.name).map((text) => el('small', {}, text))),
-      el('td', {}, lead.source, ...utm.map((text) => el('small', {}, text)), el('small', {}, `Added ${when(lead.created_at)}`)),
-      el('td', {}, ...email), el('td', {}, status), el('td', {}, notes, saved), el('td', {}, remove));
+    return row(['Lead', 'Source', 'Latest email', 'Status', 'Notes', 'Remove'],
+      td(el('strong', {}, lead.name), ...[lead.company, lead.email].filter((text) => text && text !== lead.name).map((text) => el('small', {}, text))),
+      td(lead.source, ...utm.map((text) => el('small', {}, text)), el('small', {}, `Added ${when(lead.created_at)}`)),
+      td(...email), td(status), td(notes, saved), td(remove));
   }
 
   let leadsCall = 0;
@@ -312,30 +503,83 @@
     submit.disabled = false;
   });
 
-  // Tabs. Each loads its data the first time it is opened.
-  const tabs = [...document.querySelectorAll('[role=tab]')];
-  const loaders = { traffic: loadTraffic, crm: loadLeads };
-  function open(id) {
-    for (const tab of tabs) {
-      const on = tab.getAttribute('aria-controls') === id;
-      tab.setAttribute('aria-selected', on);
-      tab.tabIndex = on ? 0 : -1;
-      $(tab.getAttribute('aria-controls')).hidden = !on;
+  // CRM: Customers. Loaded on every visit, because Sales can add to it.
+  async function loadCustomers() {
+    showError('customers-error');
+    try {
+      const { leads, total } = await api('/api/leads?status=Won&limit=500');
+      $('customer-rows').replaceChildren(...leads.map((lead) => row(['Account', 'Contact'],
+        td(el('strong', {}, lead.company || lead.name)), td(lead.name, ...(lead.email && lead.email !== lead.name ? [el('small', {}, lead.email)] : [])))));
+      $('customers-note').textContent = leads.length < total ? `Showing ${number(leads.length)} of ${number(total)}` : '';
+      $('customers-table').hidden = !leads.length;
+      $('customers-empty').hidden = leads.length > 0;
+      $('customers-body').hidden = false;
+    } catch (error) {
+      $('customers-body').hidden = true;
+      showError('customers-error', error);
     }
-    history.replaceState(null, '', `#${id}`);
-    loaders[id]?.();
-    delete loaders[id];
   }
-  for (const [i, tab] of tabs.entries()) {
-    tab.addEventListener('click', () => open(tab.getAttribute('aria-controls')));
-    tab.addEventListener('keydown', (event) => {
-      if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-      const next = tabs[(i + 1) % tabs.length];
-      open(next.getAttribute('aria-controls'));
-      next.focus();
-    });
+
+  // Apps and views. The address says which is open (#crm/sales), so Back,
+  // reload and bookmarks work. No address, as after signing in, is the launcher.
+  const once = (load) => { let started; return () => (started ??= load()); };
+  const openTraffic = once(loadTraffic);
+  const APPS = {
+    crm: { name: 'CRM', views: { sales: ['Sales', once(loadLeads)], customers: ['Customers', loadCustomers], rfps: ['RFPs'] } },
+    analytics: { name: 'UTM & Analytics', views: { overview: ['Overview', openTraffic], campaigns: ['Campaigns', openTraffic], sources: ['Sources', openTraffic], funnels: ['Funnels'] } },
+  };
+  let current;
+  async function openRoute() {
+    const [appId, wanted] = location.hash.slice(1).split('/');
+    const app = Object.hasOwn(APPS, appId) ? APPS[appId] : null;
+    $('switcher').hidePopover();
+    $('launcher').hidden = Boolean(app);
+    $('workspace').hidden = !app;
+    $('loading').hidden = true;
+    const changedApp = current !== undefined && current !== appId;
+    current = appId;
+    if (!app) {
+      document.title = 'Brief Mason';
+      if (changedApp) $('launcher').focus();
+      return;
+    }
+
+    const viewId = Object.hasOwn(app.views, wanted) ? wanted : Object.keys(app.views)[0];
+    const [title, load] = app.views[viewId];
+    const route = `${appId}/${viewId}`;
+    $('workspace').dataset.app = appId;
+    document.title = `${title} | ${app.name} | Brief Mason`;
+    $('view-title').textContent = title;
+    $('trigger-name').textContent = app.name;
+    $('trigger-icon').setAttribute('href', `#${appId}-icon`);
+    $('views').ariaLabel = app.name;
+    const fromNav = $('views').contains(document.activeElement);
+    $('views').replaceChildren(...Object.entries(app.views).map(([id, [name]]) => {
+      const link = el('a', { href: `#${appId}/${id}` }, name);
+      if (id === viewId) link.setAttribute('aria-current', 'page');
+      return link;
+    }));
+    if (fromNav) $('views').querySelector('[aria-current]').focus();
+    for (const tile of document.querySelectorAll('.tiles a')) {
+      if (tile.dataset.app === appId) tile.setAttribute('aria-current', 'true');
+      else tile.removeAttribute('aria-current');
+    }
+    for (const view of document.querySelectorAll('[data-view]')) view.hidden = view.dataset.view !== route;
+    $('analytics-live').hidden = load !== openTraffic;
+    scrollTo(0, 0);
+    if (changedApp) $('main').focus({ preventScroll: true });
+    else $('views').querySelector('[aria-current]').scrollIntoView({ block: 'nearest', inline: 'nearest' });
+
+    const hash = location.hash;
+    const waiting = setTimeout(() => { if (location.hash === hash) $('loading').hidden = false; }, 250);
+    await load?.();
+    clearTimeout(waiting);
+    if (location.hash === hash) $('loading').hidden = true;
   }
-  open(location.hash === '#crm' ? 'crm' : 'traffic');
+  // Choosing the app that is already open changes no address, so close here too.
+  $('switcher').addEventListener('click', (event) => { if (event.target.closest('a')) $('switcher').hidePopover(); });
+  addEventListener('hashchange', openRoute);
+  openRoute();
 </script>
 </body>
 </html>
