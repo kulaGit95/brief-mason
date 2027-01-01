@@ -19,7 +19,7 @@ Two products, mapped separately: **Brief Mason CRM** (releases R1-R4) and **Brie
 Both statements confirmed by the owner on 2027-01-01.
 
 ### Hypothesis — Brief Mason CRM
-We believe a consultant running sales, client paperwork and RFPs has no single view of where each one stands, because it is split across Outlook, Excel and SharePoint [A1].
+We believe a consultant running sales, client paperwork and RFPs has no single view of where each one stands, because it is split across Outlook, Excel and SharePoint.
 If we build one CRM that links to those tools and that they can reshape themselves,
 they will see what needs attention and act on it without hunting through three places,
 resulting in fewer missed follow-ups and deadlines, and room for more clients.
@@ -245,12 +245,7 @@ Goal level: functional
 
 ## Discussions We Still Need to Have
 
-| ID | Discussion | Why it matters | Where | Status |
-|---|---|---|---|---|
-| D1 | Is privacy deletion an exception to archive-only, and does it cover outreach contacts? | Today it permanently erases people, and only website leads | CRM | done: see Decisions 2027-01-01 |
-| D2 | Store email snippets or full plain text? | The brief says snippets; the Sales spec says full text | CRM | done: see Decisions 2027-01-01 |
-| D3 | What separates Prospect from Discovery? | The Sales spec describes Prospect as "Discovery call / active qualification" | CRM | done: see Decisions 2027-01-01 |
-| D4 | What happens to automatic moves when a stage is renamed or removed? | Sent emails and replies move deals by stage name today | CRM | done: see Decisions 2027-01-01 |
+None open. D1-D4 (privacy deletion, email storage, Prospect and Discovery, stage renaming) are settled and recorded under Decisions.
 
 ## Decisions
 
@@ -286,7 +281,7 @@ Goal level: functional
 | ID | Claim | Fact or assumption | Evidence | Cost if wrong |
 |---|---|---|---|---|
 | F1 | There are 0 leads, 0 customers and 0 open RFPs | fact | Owner, 2027-01-01 | |
-| A1 | Scattered tools will cause missed follow-ups and deadlines | assumption | Expected; nothing has slipped yet | medium |
+| A1 | Scattered tools will cause missed follow-ups and deadlines | assumption, accepted for now | Nothing has slipped yet. Check during R1 with overdue follow-ups | medium |
 
 ## Change Log
 - 2027-01-01 — File created with confirmed decisions, constraints and open discussions
@@ -296,3 +291,4 @@ Goal level: functional
 - 2027-01-01 — CRM cards tagged and releases R1-R4 added
 - 2027-01-01 — Shared saved views, Web Analytics map, releases W1-W2 and build order added. Map complete
 - 2027-01-01 — Both Big Story statements confirmed
+- 2027-01-01 — Settled discussions D1-D4 cleared; A1 accepted for now
