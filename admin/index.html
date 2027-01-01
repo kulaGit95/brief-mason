@@ -31,8 +31,6 @@
   <symbol id="i-chart" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16M8 15l3.500-4 3 2.500L20 7"/></g></symbol>
   <symbol id="i-link" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/></g></symbol>
   <symbol id="i-funnel" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.500V19l-4 1.500v-8z"/></g></symbol>
-  <symbol id="i-plug" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></g></symbol>
-  <symbol id="i-key" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l8.500-8.500M16 7l3 3"/></g></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/></g></symbol>
   <symbol id="i-panel" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.500" width="18" height="15" rx="3"/><path d="M9 4.500v15"/></g></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></g></symbol>
@@ -63,7 +61,7 @@
   <nav class="apps" aria-label="Apps">
     <a class="app" data-app="crm" href="#crm/dashboard"><span class="app-icon"><svg class="i" aria-hidden="true"><use href="#i-crm"/></svg></span><span class="app-text"><strong>CRM</strong><span>Companies, people, opportunities, RFPs and campaigns</span></span></a>
     <a class="app" data-app="analytics" href="#analytics/overview"><span class="app-icon"><svg class="i" aria-hidden="true"><use href="#i-analytics"/></svg></span><span class="app-text"><strong>UTM &amp; Analytics</strong><span>Visits, campaign links and sources from Google Analytics</span></span></a>
-    <a class="app" data-app="settings" href="#settings/integrations"><span class="app-icon"><svg class="i" aria-hidden="true"><use href="#i-settings"/></svg></span><span class="app-text"><strong>Settings</strong><span>Integrations and API keys</span></span></a>
+    <a class="app" data-app="settings" href="#settings/platform"><span class="app-icon"><svg class="i" aria-hidden="true"><use href="#i-settings"/></svg></span><span class="app-text"><strong>Settings</strong><span>Admin access, Google Analytics and API keys</span></span></a>
   </nav>
 </div>
 
@@ -79,7 +77,7 @@
     <div class="tiles">
       <a data-app="crm" href="#crm/dashboard"><span class="app-icon"><svg class="i" aria-hidden="true"><use href="#i-crm"/></svg><span class="tick"><svg class="i" aria-hidden="true"><use href="#i-tick"/></svg></span></span>CRM</a>
       <a data-app="analytics" href="#analytics/overview"><span class="app-icon"><svg class="i" aria-hidden="true"><use href="#i-analytics"/></svg><span class="tick"><svg class="i" aria-hidden="true"><use href="#i-tick"/></svg></span></span>UTM &amp; Analytics</a>
-      <a data-app="settings" href="#settings/integrations"><span class="app-icon"><svg class="i" aria-hidden="true"><use href="#i-settings"/></svg><span class="tick"><svg class="i" aria-hidden="true"><use href="#i-tick"/></svg></span></span>Settings</a>
+      <a data-app="settings" href="#settings/platform"><span class="app-icon"><svg class="i" aria-hidden="true"><use href="#i-settings"/></svg><span class="tick"><svg class="i" aria-hidden="true"><use href="#i-tick"/></svg></span></span>Settings</a>
     </div>
     <a class="all" href="#">All apps</a>
   </div>
@@ -157,49 +155,79 @@
       </div>
     </section>
 
-    <section data-view="settings/integrations" hidden>
-      <div class="card panel">
-        <div class="panel-head"><h2>Connected services</h2><button type="button" class="btn" id="recheck">Check again</button></div>
-        <div class="scroll"><table>
-          <thead><tr><th scope="col">Service</th><th scope="col">What it does</th><th scope="col" class="wide">Status</th></tr></thead>
-          <tbody>
-            <tr><td><strong>Google Analytics 4</strong></td><td>Fills Overview, Campaigns and Sources</td><td><div id="ga4-state" role="status"></div></td></tr>
-            <tr><td><strong>CRM database</strong></td><td>Stores leads and their outreach history</td><td><div id="db-state" role="status"></div></td></tr>
-            <tr><td><strong>Outreach sync</strong></td><td>Adds email waves and replies to leads</td><td><div id="sync-state" role="status"></div></td></tr>
-            <tr><td><strong>Website brief form</strong></td><td>Turns briefs from the Connect page into leads</td><td><strong>Not checked</strong><small>This page cannot test the form. Send a brief to confirm it reaches Opportunities.</small></td></tr>
-            <tr><td><strong>SharePoint</strong></td><td>Will link each customer to a contract folder</td><td><strong>Not connected</strong></td></tr>
-          </tbody>
-        </table></div>
-      </div>
+    <section data-view="settings/platform" hidden>
+      <article class="card panel">
+        <div class="panel-head"><h2>Admin access</h2><span class="badge plain">Managed in Cloudflare</span></div>
+        <p>Cloudflare Zero Trust checks everyone who signs in. To add another admin, add their email address to the allowlist. No code change or deploy is needed.</p>
+        <ol class="steps">
+          <li>In Zero Trust, open the Access application named Command Center.</li>
+          <li>Add the person's email address to its Allow policy and save.</li>
+          <li>Ask them to sign in at admin.briefmason.com.</li>
+        </ol>
+        <div class="card-actions"><a class="btn" href="https://one.dash.cloudflare.com/" target="_blank" rel="noopener noreferrer">Open Cloudflare Zero Trust</a></div>
+      </article>
+      <article class="card panel">
+        <div class="panel-head"><h2>Google Analytics (GA4)</h2><span class="badge plain">Managed in Cloudflare</span></div>
+        <p>Supplies the reports in UTM &amp; Analytics. Both values are Cloudflare secrets, so they cannot be shown here. Editing them on this page is not available yet.</p>
+        <dl class="facts-list">
+          <div><dt>Property ID</dt><dd><code>GA4_PROPERTY_ID</code></dd></div>
+          <div><dt>Service account credentials</dt><dd><code>GOOGLE_SERVICE_ACCOUNT_JSON</code></dd></div>
+        </dl>
+      </article>
+      <article class="card panel">
+        <div class="panel-head"><h2>Outreach and API keys</h2><span class="badge plain">Managed in Cloudflare</span></div>
+        <p>The outreach script and the website brief form use this key to add leads. Cloudflare never reveals a saved secret. Viewing and rotating keys on this page is not available yet.</p>
+        <dl class="facts-list"><div><dt>Outreach key</dt><dd><code>OUTREACH_API_KEY</code></dd></div></dl>
+        <div class="card-actions"><button type="button" class="btn" disabled>View key</button><button type="button" class="btn" disabled>Rotate key</button></div>
+        <details>
+          <summary>Rotate the key by hand<svg class="i" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+          <p class="muted">The old key stops working at step 2. Until the later steps are done, outreach syncs fail and new briefs do not reach the CRM.</p>
+          <ol class="steps">
+            <li>Make a new key. <code>openssl rand -hex 32</code></li>
+            <li>From the repository root, save it to the admin Worker. <code>npx wrangler secret put OUTREACH_API_KEY -c workers/admin-api/wrangler.jsonc</code></li>
+            <li>Save the same value as OUTREACH_API_KEY in the brief-mason Pages project, for Production, then redeploy the site.</li>
+            <li>Update the key the outreach script uses.</li>
+          </ol>
+        </details>
+      </article>
     </section>
 
-    <section data-view="settings/api-keys" hidden>
-      <div class="card panel">
-        <div class="panel-head"><h2>Keys in use</h2></div>
-        <p>Keys are stored as Cloudflare secrets. Their values cannot be shown here or read back from Cloudflare.</p>
-        <div class="scroll"><table>
-          <thead><tr><th scope="col">Secret</th><th scope="col">Used for</th><th scope="col">Stored in</th></tr></thead>
-          <tbody>
-            <tr><td><code>OUTREACH_API_KEY</code></td><td>Outreach sync and the website brief form</td><td>Admin Worker, website Pages project, and wherever the outreach script runs</td></tr>
-            <tr><td><code>GOOGLE_SERVICE_ACCOUNT_JSON</code></td><td>Signing in to Google Analytics</td><td>Admin Worker</td></tr>
-            <tr><td><code>GA4_PROPERTY_ID</code></td><td>Choosing which Analytics property to report on</td><td>Admin Worker</td></tr>
-          </tbody>
-        </table></div>
-      </div>
-      <div class="card panel">
-        <div class="panel-head"><h2>Replace the outreach key</h2></div>
-        <p>The old key stops working at step 2. Until the later steps are done, outreach syncs fail and new briefs do not reach the CRM.</p>
-        <ol class="steps">
-          <li>Make a new key. <code>openssl rand -hex 32</code></li>
-          <li>From the repository root, save it to the admin Worker. <code>npx wrangler secret put OUTREACH_API_KEY -c workers/admin-api/wrangler.jsonc</code></li>
-          <li>Save the same value as OUTREACH_API_KEY in the brief-mason Pages project, for Production, then redeploy the site.</li>
-          <li>Update the key the outreach script uses.</li>
-        </ol>
-      </div>
-      <div class="card panel">
-        <div class="panel-head"><h2>Create and revoke keys</h2><span class="tag">Placeholder</span></div>
-        <p>Separate keys for each service will be managed here. The admin API does not support this yet.</p>
-      </div>
+    <section data-view="crm/settings" hidden>
+      <article class="card panel">
+        <div class="panel-head"><h2>Microsoft Outlook</h2><span class="badge off">Not connected</span></div>
+        <p>Each admin connects their own mailbox. Connecting is not available yet.</p>
+        <div class="card-actions"><button type="button" class="btn primary" disabled>Connect Outlook</button></div>
+        <h3>Permissions Microsoft will ask for</h3>
+        <dl class="facts-list">
+          <div><dt>Read and draft email</dt><dd><code>Mail.ReadWrite</code></dd></div>
+          <div><dt>Send email</dt><dd><code>Mail.Send</code></dd></div>
+          <div><dt>Sync contacts</dt><dd><code>Contacts.ReadWrite</code></dd></div>
+          <div><dt>Sync meetings</dt><dd><code>Calendars.ReadWrite</code></dd></div>
+          <div><dt>Stay connected</dt><dd><code>offline_access</code></dd></div>
+        </dl>
+        <p>These are delegated OAuth 2.0 permissions, so the CRM can only reach what the signed-in admin can.</p>
+      </article>
+      <article class="card panel">
+        <div class="panel-head"><h2>SharePoint workspace</h2><span class="badge off">Not connected</span></div>
+        <p>One setup shared by all admins. Choosing a site and folders is not available yet.</p>
+        <div class="site-field"><label class="field"><span>Site</span><select id="sharepoint-site" disabled><option>No site selected</option></select></label></div>
+        <fieldset class="folders" disabled>
+          <legend>Client folder</legend>
+          <div class="mapping">
+            <label class="field"><span>Clients Root</span><select id="folder-clients-root" disabled><option>Not mapped</option></select></label>
+          </div>
+        </fieldset>
+        <fieldset class="folders" disabled>
+          <legend>RFP stage folders</legend>
+          <div class="mapping">
+            <label class="field"><span>Review</span><select id="folder-review" disabled><option>Not mapped</option></select></label>
+            <label class="field"><span>In-Progress</span><select id="folder-in-progress" disabled><option>Not mapped</option></select></label>
+            <label class="field"><span>On Hold</span><select id="folder-on-hold" disabled><option>Not mapped</option></select></label>
+            <label class="field"><span>Submitted</span><select id="folder-submitted" disabled><option>Not mapped</option></select></label>
+            <label class="field"><span>Archive</span><select id="folder-archive" disabled><option>Not mapped</option></select></label>
+          </div>
+        </fieldset>
+      </article>
     </section>
   </main>
   <div id="drawer-layer" hidden><div id="drawer-backdrop"></div><div id="drawer" role="dialog" aria-label="Record" tabindex="-1"></div></div>

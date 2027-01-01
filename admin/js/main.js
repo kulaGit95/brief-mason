@@ -8,10 +8,9 @@ import { dismiss, openDrawer } from './drawer.js';
 import { OBJECTS } from './objects.js';
 import { openPalette } from './palette.js';
 import { hideObject, showObject } from './record-view.js';
-import { loadIntegrations } from './settings.js';
 
-const MOVED = { 'crm/sales': 'crm/opportunities' }; // Old bookmarks.
-const LOADERS = { 'crm/dashboard': showDashboard, 'analytics/overview': openTraffic, 'analytics/campaigns': openTraffic, 'analytics/sources': openTraffic, 'settings/integrations': loadIntegrations };
+const MOVED = { 'crm/sales': 'crm/opportunities', 'settings/integrations': 'settings/platform', 'settings/api-keys': 'settings/platform' }; // Old bookmarks.
+const LOADERS = { 'crm/dashboard': showDashboard, 'analytics/overview': openTraffic, 'analytics/campaigns': openTraffic, 'analytics/sources': openTraffic };
 const small = matchMedia('(max-width: 47.99rem)');
 const shell = $('workspace');
 let currentApp;

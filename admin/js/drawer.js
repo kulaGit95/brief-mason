@@ -92,7 +92,7 @@ function notesTab(object, row) {
   return [...notes.map((note) => el('article', { className: 'note' }, el('strong', {}, note.name), el('p', {}, note.body), el('small', {}, when(note.updated_at)))), button(add.label, { icon: 'plus', onclick: add.run })];
 }
 
-const toSettings = { label: 'Open integrations', run: () => { location.hash = '#settings/integrations'; } };
+const toSettings = { label: 'Open CRM settings', run: () => { location.hash = '#crm/settings'; } };
 function emailsTab(object, row) {
   if (!row.sent_status) return emptyState('No emails yet', 'Outlook is not connected, so only outreach synced to the CRM appears here.', toSettings);
   return [el('article', { className: 'note' }, el('strong', {}, row.subject), el('p', {}, [row.sent_status, row.wave].filter(Boolean).join(', ')),
