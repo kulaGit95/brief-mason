@@ -94,6 +94,8 @@ class Collection {
 class Live extends Collection {
   live = true;
   async fetchRows() {
+    // Fetched each time, since another admin may have changed them.
+    if (this.name === 'deals' || this.name === 'contacts') await loadStages();
     const found = new Map();
     for (let offset = 0; ; offset += PAGE) {
       const { items } = await api(`/api/${this.name}?${new URLSearchParams({ archived: 'all', limit: PAGE, offset })}`);
@@ -105,6 +107,14 @@ class Live extends Collection {
     return (await api(`/api/${this.name}/${id}`, 'PATCH', archived_at === undefined ? change : { ...change, archived: archived_at !== null })).item;
   }
   async createRow(data) { return (await api(`/api/${this.name}`, 'POST', data)).item; }
+}
+
+// Stages of the sales pipeline, as set up in the CRM. Records hold a stage's key.
+// Archived ones are kept, so an old record can still be read.
+export const stages = [];
+export async function loadStages() {
+  const { stages: found } = await api('/api/stages?archived=1');
+  stages.splice(0, stages.length, ...found);
 }
 
 // RFPs have no table until Module 03. Empty unless sample data has been switched
@@ -147,5 +157,6 @@ export const session = { email: null, admins: [] };
 export async function loadSession() {
   try { Object.assign(session, await api('/api/me')); } catch { return; /* The view's own request reports the problem. */ }
   document.getElementById('admins').replaceChildren(...session.admins.map((email) => new Option(email, email)));
+  try { if (!stages.length) await loadStages(); } catch { /* Deals and people ask again. */ }
   for (const collection of Object.values(collections)) if (collection.state === 'ready') collection.changed();
 }

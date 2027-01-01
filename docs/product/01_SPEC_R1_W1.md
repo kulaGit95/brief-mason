@@ -51,7 +51,9 @@ Probabilities are suggestions, and can be edited.
 - **Renaming, recoloring or reordering** never changes a deal.
 - **Changing a default probability** affects deals that enter the stage later, not those already there.
 - **Archiving a stage** with deals or people asks where to move them. All of them move together or none do, and each move is logged.
-- **Archiving a stage with a role** also asks which open stage takes the role. Won and lost cannot be archived.
+- **Archiving a stage with a role** also asks which open stage takes the role. That stage cannot already have one. Won and lost cannot be archived.
+- **A probability set by hand** is marked on the deal (`probability_by_hand`) and survives moves between open stages.
+- **Archiving a stage does not count as activity,** so it never delays the privacy cleanup.
 - **Imports** match a stage by label or key, ignoring case. An unknown stage makes the row invalid. **Exports** show the label.
 - **People** use the same stages, limited to open ones. Empty still means "not in the pipeline".
 

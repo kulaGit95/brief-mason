@@ -9,6 +9,7 @@ import { syncOutlook } from './outlook.js';
 import { receiveBrief, syncOutreach } from './outreach.js';
 import { deleteExpiredBriefs } from './people.js';
 import { assignOwner, create, getRow, isResource, list, remove, update } from './resources.js';
+import { stageRoutes } from './stages.js';
 import { cloneCampaign, convert, me, members, pushToPipeline } from './sales.js';
 
 async function route(request, env, ctx) {
@@ -33,6 +34,8 @@ async function route(request, env, ctx) {
   if (method === 'POST' && resource === 'import' && id && !action) return importRows(id, request, env, actor);
   // Reading a JSON body, even an empty one, is what keeps other sites from posting here.
   if (call === 'POST /api/integrations/outlook/sync') { await readJson(request); return syncOutlook(env, actor); }
+
+  if (resource === 'stages') return stageRoutes(id, action, request, url, env, actor);
 
   if (isResource(resource)) {
     if (!id && method === 'GET') return list(resource, url, env);

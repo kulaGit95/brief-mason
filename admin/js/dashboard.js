@@ -22,7 +22,7 @@ const due = fieldOf(OBJECTS.opportunities, 'next_follow_up_date');
 function followUps(rows) {
   if (!rows.length) return quiet('You are caught up. Deals appear here when their next follow-up date arrives.');
   return el('ul', { className: 'list follow-ups' }, ...rows.toSorted((a, b) => a.next_follow_up_date.localeCompare(b.next_follow_up_date)).map((row) => el('li', {}, link(OBJECTS.opportunities, row),
-    el('div', { className: 'facts' }, row.account_id && row.company && recordChip('companies', row.account_id, row.company), row.value !== null && el('span', {}, money(row.value)), el('span', {}, row.owner_email || 'No owner')), cell(due, row), badge(row.stage))));
+    el('div', { className: 'facts' }, row.account_id && row.company && recordChip('companies', row.account_id, row.company), row.value !== null && el('span', {}, money(row.value)), el('span', {}, row.owner_email || 'No owner')), cell(due, row), badge(row.stage, fieldOf(OBJECTS.opportunities, 'stage')))));
 }
 
 const PLACE = [['deal_id', 'deal_title', 'opportunities'], ['contact_id', 'contact_name', 'people'], ['account_id', 'account_name', 'companies']];

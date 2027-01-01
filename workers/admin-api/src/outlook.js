@@ -71,7 +71,7 @@ export async function storeMessages(env, messages, folder, actor) {
       ON CONFLICT (message_id) DO UPDATE SET subject = excluded.subject, body = excluded.body, snippet = excluded.snippet, web_link = excluded.web_link,
         conversation_id = excluded.conversation_id, account_id = COALESCE(activities.account_id, excluded.account_id), contact_id = COALESCE(activities.contact_id, excluded.contact_id)`)
       .bind(JSON.stringify(matched), actor, now()),
-    ...advance(env, matched.map((entry) => entry.contact).filter(Boolean), folder === 'inbox' ? 'Lead' : 'Contacted', actor),
+    ...advance(env, matched.map((entry) => entry.contact).filter(Boolean), folder === 'inbox' ? 'replied' : 'contacted', actor),
   ]);
   return matched.length;
 }

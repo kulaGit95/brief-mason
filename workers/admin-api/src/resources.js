@@ -1,8 +1,9 @@
 // List, create, read, update and archive for the six Sales objects.
 import { hasTimeline, log, now } from './activities.js';
-import { clean, FIELDS, PROBABILITY } from './fields.js';
+import { clean, FIELDS, hasStages } from './fields.js';
 import { HttpError, json, readJson } from './http.js';
 import { erase } from './people.js';
+import { loadStages } from './stages.js';
 
 const TABLES = { accounts: 'accounts', contacts: 'contacts', deals: 'sales_deals', tasks: 'tasks', lists: 'lists', campaigns: 'campaigns' };
 export const isResource = (name) => Object.hasOwn(TABLES, name);
@@ -21,11 +22,12 @@ const SELECT = {
     (SELECT json_group_array(k.name) FROM campaigns k WHERE k.list_id = r.id AND k.archived_at IS NULL) AS campaigns FROM lists r`,
   campaigns: `SELECT r.*, l.name AS list, (SELECT COUNT(*) FROM campaign_members m WHERE m.campaign_id = r.id) AS total,
     ${reached("x.type = 'email_sent'")} AS sent, ${reached("x.type = 'email_received'")} AS replied,
-    ${reached("x.type = 'stage_change' AND x.new_value = 'Lead'")} AS leads, ${reached("x.type = 'deal_created'")} AS converted
+    ${reached("x.type = 'stage_change' AND x.stage_role = 'replied'")} AS leads, ${reached("x.type = 'deal_created'")} AS converted
     FROM campaigns r LEFT JOIN lists l ON l.id = r.list_id`,
 };
 const GROUPED = { lists: 'campaigns', contacts: 'lists' };
-const shape = (resource, row) => (GROUPED[resource] ? { ...row, [GROUPED[resource]]: JSON.parse(row[GROUPED[resource]]) } : row);
+// `stage_old` is a leftover the database cannot drop (0003_stages.sql).
+const shape = (resource, { stage_old, ...row }) => (GROUPED[resource] ? { ...row, [GROUPED[resource]]: JSON.parse(row[GROUPED[resource]]) } : row);
 
 export async function getRow(env, resource, id) {
   const row = await env.DB.prepare(`${SELECT[resource]} WHERE r.id = ?`).bind(id).first();
@@ -57,24 +59,24 @@ export async function list(resource, url, env) {
   return json({ items: rows.results.map((row) => shape(resource, row)), total: total.results[0].n });
 }
 
-// Fields that follow from others. `old` is empty for a new record.
-export function settle(resource, data, old = {}) {
+// Fields that follow from others. `old` is empty for a new record. Deals need `stages`.
+export function settle(resource, data, old = {}, stages) {
   if (resource === 'tasks' && ('linked_type' in data || 'linked_id' in data) && !data.linked_type !== !data.linked_id) throw new HttpError(422, 'Send linked_type and linked_id together.');
   if (resource !== 'deals') return data;
-  const stage = data.stage ?? old.stage ?? 'New';
-  const moved = stage !== old.stage;
-  const closed = stage.startsWith('Closed');
-  if (stage === 'Closed Lost' && !(data.lost_reason ?? (moved ? null : old.lost_reason))) throw new HttpError(422, 'Choose a lost reason.');
+  const before = stages.get(old.stage);
+  const stage = stages.get(data.stage ?? old.stage) ?? stages.role('entry');
+  const moved = stage.key !== old.stage;
+  if (stage.kind === 'lost' && !(data.lost_reason ?? (moved ? null : old.lost_reason))) throw new HttpError(422, 'Choose a lost reason.');
+  // A probability set by hand survives a move between open stages.
+  if (data.probability === null) Object.assign(data, { probability: stage.probability, probability_by_hand: 0 });
+  else if ('probability' in data) data.probability_by_hand = 1;
+  else if (moved && (!old.probability_by_hand || before?.kind !== 'open')) Object.assign(data, { probability: stage.probability, probability_by_hand: 0 });
   if (moved) {
-    if (closed) Object.assign(data, { probability: PROBABILITY[stage], closed_at: now(), next_follow_up_date: null });
-    else {
-      // A probability set by hand survives a move between open stages.
-      if (!('probability' in data) && (old.probability === undefined || old.closed_at || old.probability === PROBABILITY[old.stage])) data.probability = PROBABILITY[stage];
-      data.closed_at = null;
-    }
-    if (stage !== 'Closed Lost') Object.assign(data, { lost_reason: null, lost_note: null });
+    data.stage = stage.key;
+    if (stage.kind === 'open') data.closed_at = null;
+    else Object.assign(data, { probability: stage.probability, probability_by_hand: 0, closed_at: now(), next_follow_up_date: null });
+    if (stage.kind !== 'lost') Object.assign(data, { lost_reason: null, lost_note: null });
   }
-  if (data.probability === null) data.probability = PROBABILITY[stage];
   return data;
 }
 
@@ -90,8 +92,8 @@ async function checkLinked(env, data) {
 const listMembersInto = (env, campaignId, listId, actor) => env.DB.prepare(`INSERT INTO campaign_members (campaign_id, contact_id, created_by, created_at)
   SELECT ?1, contact_id, ?3, ?4 FROM list_members WHERE list_id = ?2 ON CONFLICT DO NOTHING`).bind(campaignId, listId, actor, now());
 
-export async function insert(env, resource, data, actor) {
-  settle(resource, data);
+export async function insert(env, resource, data, actor, stages) {
+  settle(resource, data, {}, stages);
   await checkLinked(env, data);
   const row = { owner_email: actor, ...data, created_by: actor, updated_by: actor, created_at: now(), updated_at: now() };
   const keys = Object.keys(row);
@@ -104,7 +106,9 @@ export async function insert(env, resource, data, actor) {
 }
 
 export async function create(resource, request, env, actor) {
-  const id = await insert(env, resource, clean(resource, linkedPair(await readJson(request))), actor);
+  const body = linkedPair(await readJson(request));
+  const stages = hasStages(resource) ? await loadStages(env) : null;
+  const id = await insert(env, resource, clean(resource, body, { stages }), actor, stages);
   return json({ item: await getRow(env, resource, id) }, 201);
 }
 
@@ -112,7 +116,8 @@ export async function create(resource, request, env, actor) {
 export async function update(resource, id, request, env, actor) {
   const body = linkedPair(await readJson(request));
   const old = await getRow(env, resource, id);
-  const data = clean(resource, body, { partial: true });
+  const stages = hasStages(resource) ? await loadStages(env) : null;
+  const data = clean(resource, body, { partial: true, stages });
   if (data.start_date !== undefined || data.end_date !== undefined) {
     const [start, end] = [data.start_date === undefined ? old.start_date : data.start_date, data.end_date === undefined ? old.end_date : data.end_date];
     if (start && end && end < start) throw new HttpError(422, 'The end date is before the start date.');
@@ -120,7 +125,7 @@ export async function update(resource, id, request, env, actor) {
   if ('archived' in body && typeof body.archived !== 'boolean') throw new HttpError(422, 'archived must be true or false.');
   const archiving = 'archived' in body && body.archived !== Boolean(old.archived_at);
   const edited = Object.keys(data).filter((key) => data[key] !== old[key]);
-  settle(resource, data, old);
+  settle(resource, data, old, stages);
   if (archiving) data.archived_at = body.archived ? now() : null;
   if (!Object.keys(data).length) {
     if ('archived' in body) return json({ item: old });
@@ -132,7 +137,9 @@ export async function update(resource, id, request, env, actor) {
   if (hasTimeline(resource)) {
     if (archiving) statements.push(log(env, resource, id, { type: body.archived ? 'archived' : 'restored' }, actor));
     if (edited.includes('stage')) {
-      statements.push(log(env, resource, id, { type: 'stage_change', from: old.stage, to: data.stage, subject: data.stage === 'Closed Lost' ? data.lost_reason : null, body: data.stage === 'Closed Lost' ? data.lost_note ?? null : null }, actor));
+      const to = stages.get(data.stage);
+      const lost = to?.kind === 'lost';
+      statements.push(log(env, resource, id, { type: 'stage_change', from: stages.get(old.stage), to, subject: lost ? data.lost_reason : null, body: lost ? data.lost_note ?? null : null }, actor));
     }
     const rest = edited.filter((key) => key !== 'stage' && !(edited.includes('stage') && key.startsWith('lost_')));
     if (rest.length) statements.push(log(env, resource, id, { type: 'updated', subject: rest.map((key) => key.replace(/_id$/, '').replace(/_/g, ' ')).join(', ') }, actor));
