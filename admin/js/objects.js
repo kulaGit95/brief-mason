@@ -47,7 +47,10 @@ const within = (days) => (row) => Boolean(row.due_date) && daysTo(row.due_date) 
 export const isOpenDeal = (row) => !isWon(row) && !isLost(row);
 // The one rule for follow-ups. The API clears the date when a deal closes, and
 // nobody is reminded to chase someone marked Do not contact.
-export const needsFollowUp = (row) => Boolean(row.next_follow_up_date) && row.next_follow_up_date <= dayKey(new Date()) && !row.do_not_contact;
+// A lost deal comes back on its try-again date.
+export const isRetry = (row) => isLost(row) && Boolean(row.retry_on);
+export const followUpDate = (row) => (isRetry(row) ? row.retry_on : row.next_follow_up_date);
+export const needsFollowUp = (row) => Boolean(followUpDate(row)) && followUpDate(row) <= dayKey(new Date()) && !row.do_not_contact;
 export const isOverdue = (task) => task.status !== 'Done' && Boolean(task.due_date) && task.due_date < dayKey(new Date());
 const isOpenRfp = (row) => ['Review', 'In-Progress', 'On Hold'].includes(row.stage);
 export const mine = (row) => Boolean(session.email) && row.owner_email === session.email;
@@ -70,6 +73,7 @@ const accounts = {
   rail: ['domain', 'address', 'owner_email'], create: ['name', 'domain', 'account_type', 'address', 'linkedin', 'owner_email'], calc: { name: 'count', linkedin: 'empty', address: 'filled' },
 };
 
+const PICKED = field('picked_reason', 'Why picked', 'longtext', 'General', { max: 500 });
 // The link or website that led to a brief. Empty means it was never collected.
 const VISIT = ['source', 'medium', 'campaign', 'content'].map((name) => field(`utm_${name}`, `UTM ${name}`, 'text', 'System', { max: 200, readonly: true }));
 const list = [
@@ -81,13 +85,13 @@ const list = [
   {
     ...base, id: 'people', label: 'People', one: 'person', icon: 'people', collection: collections.contacts, titleKey: 'name', stageKey: 'stage', unique: 'email', email: true, timeline: true, bulk: ['owner', 'list'], imports: 'people',
     fields: [
-      field('name', 'Name', 'text', 'General', { required: true, max: 120, avatar: true }), field('email', 'Email', 'email', 'General', { max: 200, pill: true }), field('phones', 'Phones', 'text', 'General', { max: 200 }),
+      field('name', 'Name', 'text', 'General', { required: true, max: 120, avatar: true }), field('email', 'Email', 'email', 'General', { max: 200, pill: true }), field('phones', 'Phones', 'text', 'General', { max: 200 }), PICKED,
       stageField((stage) => stage.kind === 'open'), COMPANY, field('job_title', 'Job title', 'text', 'Work', { max: 160 }), OWNER, LINKEDIN,
       choiceField('source', 'Source', 'System', 'source', { initial: 'manual' }),
       ...VISIT, ...SYSTEM,
     ],
-    columns: ['name', 'email', 'created_by', 'account_id', 'phones', 'created_at', 'job_title', 'linkedin', 'source'], rail: ['email', 'phones', 'account_id', 'job_title', 'owner_email'],
-    create: ['name', 'email', 'account_id', 'phones', 'job_title', 'linkedin', 'source', 'owner_email'], calc: { name: 'count', email: 'unique', phones: 'empty' },
+    columns: ['name', 'email', 'created_by', 'account_id', 'picked_reason', 'phones', 'created_at', 'job_title', 'linkedin', 'source'], rail: ['email', 'phones', 'account_id', 'job_title', 'owner_email'],
+    create: ['name', 'email', 'account_id', 'phones', 'job_title', 'linkedin', 'picked_reason', 'source', 'owner_email'], calc: { name: 'count', email: 'unique', phones: 'empty' },
     pills: [['All', null], ['My people', mine], ['From the website', (row) => ['website_form', 'website_booking'].includes(row.source)], [fromClaude, (row) => row.source === 'claude_hunt'], ['In the pipeline', (row) => Boolean(row.stage)], ['No email', (row) => !row.email], ['Do not contact', (row) => Boolean(row.do_not_contact)]],
   },
   {
@@ -98,10 +102,10 @@ const list = [
       field('probability', 'Probability', 'percent', 'General'), COMPANY, field('contact_id', 'Primary contact', 'ref', 'Work', { to: 'people', as: 'contact' }),
       field('next_follow_up_date', 'Next follow-up', 'date', 'Work', { due: true }), OWNER,
       choiceField('lead_source', 'Lead source', 'System', 'source', { initial: 'manual' }),
-      Object.assign(choiceField('lost_reason', 'Lost reason', 'Work', 'lost_reason', { required: true }), { only: isLost }), field('lost_note', 'Lost note', 'longtext', 'Work', { max: 4000, only: isLost }),
+      Object.assign(choiceField('lost_reason', 'Lost reason', 'Work', 'lost_reason', { required: true }), { only: isLost }), field('lost_note', 'Lost note', 'longtext', 'Work', { max: 4000, only: isLost }), field('retry_on', 'Try again on', 'date', 'Work', { due: true, only: isLost }), { ...PICKED, readonly: true },
       at('closed_at', 'Closed'), at('converted_at', 'Converted to client'), ...VISIT, ...SYSTEM,
     ],
-    columns: ['title', 'stage', 'value', 'probability', 'account_id', 'contact_id', 'next_follow_up_date', 'lead_source', 'owner_email'], card: ['value', 'probability', 'lead_source', 'owner_email', 'next_follow_up_date', 'account_id', 'contact_id'],
+    columns: ['title', 'stage', 'value', 'probability', 'account_id', 'contact_id', 'next_follow_up_date', 'lead_source', 'owner_email'], card: ['value', 'probability', 'lead_source', 'owner_email', 'next_follow_up_date', 'retry_on', 'account_id', 'contact_id'],
     rail: ['value', 'probability', 'next_follow_up_date', 'account_id', 'contact_id', 'owner_email'], create: ['title', 'stage', 'account_id', 'contact_id', 'value', 'probability', 'next_follow_up_date', 'lead_source', 'owner_email'],
     pills: [['All', null], ['All open', isOpenDeal], ['Needs follow-up', needsFollowUp], ['My deals', mine], ['Won', isWon], ['Lost', isLost]],
     kpis: (rows) => {
@@ -147,9 +151,10 @@ const list = [
     ...base, id: 'campaigns', label: 'Campaigns', one: 'campaign', icon: 'megaphone', collection: collections.campaigns, titleKey: 'name', stageKey: 'status', dateKey: 'start_date', tabs: ['Home', 'People'],
     fields: [
       field('name', 'Campaign name', 'text', 'General', { required: true, max: 160 }), field('list_id', 'Target list', 'ref', 'General', { to: 'lists', as: 'list' }), choiceField('channel', 'Channel', 'General', 'channel', { initial: 'cold_email' }),
-      field('utm_campaign', 'UTM tag', 'text', 'General', { max: 200 }), field('status', 'Status', 'select', 'Work', { options: ['Draft', 'Active', 'Paused', 'Completed'], initial: 'Draft' }), OWNER,
+      field('utm_campaign', 'UTM tag', 'text', 'General', { max: 80, readonly: true }), field('status', 'Status', 'select', 'Work', { options: ['Draft', 'Active', 'Paused', 'Completed'], initial: 'Draft' }), OWNER,
       field('start_date', 'Starts', 'date', 'Work'), field('end_date', 'Ends', 'date', 'Work'), field('criteria', 'Criteria', 'longtext', 'Work', { max: 4000 }), field('message_subject', 'Message subject', 'text', 'Work', { max: 300 }), field('message_body', 'Message', 'longtext', 'Work', { max: 20000 }),
-      readonly('total', 'Contacts'), readonly('sent', 'Sent'), readonly('replied', 'Replied'), readonly('leads', 'Moved on after replying'), readonly('converted', 'Opportunities'), ...SYSTEM,
+      readonly('total', 'Contacts'), readonly('sent', 'Sent'), readonly('replied', 'Replied'), readonly('leads', 'Moved on after replying'), readonly('converted', 'Opportunities'),
+      field('utm_source', 'Link source', 'text', 'System', { readonly: true }), field('utm_medium', 'Link medium', 'text', 'System', { readonly: true }), at('link_copied_at', 'Link last copied'), ...SYSTEM,
     ],
     columns: ['name', 'status', 'channel', 'list_id', 'utm_campaign', 'total', 'sent', 'replied', 'start_date', 'end_date', 'owner_email'], card: ['channel', 'list_id', 'start_date', 'owner_email'],
     rail: ['channel', 'list_id', 'utm_campaign', 'start_date', 'end_date', 'owner_email'], create: ['name', 'list_id', 'channel', 'utm_campaign', 'status', 'start_date', 'end_date', 'message_subject', 'message_body', 'criteria'],

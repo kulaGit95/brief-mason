@@ -46,13 +46,25 @@ export async function moveTo(object, row, stage, save = (change, label) => objec
     const why = fieldOf(OBJECTS.opportunities, 'lost_reason');
     const reason = el('select', { required: true }, new Option('Choose a reason', ''), ...optionsOf(why).map((key) => new Option(labelOf(key, why), key)));
     const note = el('textarea', { rows: 3, maxLength: 4000 });
+    const retry = el('input', { type: 'date', min: dayKey(new Date()) });
+    // /privacy promises this, so a date here does not hold it back.
+    const website = ['website_form', 'website_booking'].includes(row.lead_source) && text('Website leads are deleted 6 months after your last contact, even with a later date here.');
     let change;
-    await ask(`Close ${row.title} as lost`, [labelled('Lost reason', reason), labelled('Note (optional)', note)], 'Close as lost', async () => { change = { stage, lost_reason: reason.value, lost_note: note.value.trim() || null }; });
+    await ask(`Close ${row.title} as lost`, [labelled('Lost reason', reason), labelled('Note (optional)', note), labelled('Try again on (optional)', retry), website].filter(Boolean), 'Close as lost', async () => { change = { stage, lost_reason: reason.value, lost_note: note.value.trim() || null, retry_on: retry.value || null }; });
     return change ? save(change, label) : false;
   }
   const saved = await save({ stage }, label);
   if (saved && kind === 'won' && !row.converted_at) convertDeal(row);
   return saved;
+}
+
+// Puts a lost deal back on the board. The API clears the lost reason and the date.
+export async function reopenDeal(row, save) {
+  const stage = fieldOf(OBJECTS.opportunities, 'stage');
+  const open = optionsOf(stage).filter((key) => stageOf(key).kind === 'open');
+  const pick = el('select', {}, ...open.map((key) => new Option(labelOf(key, stage), key)));
+  const chosen = await ask(`Reopen ${row.title}`, [labelled('Stage', pick)], 'Reopen', async () => {});
+  return chosen && moveTo(OBJECTS.opportunities, row, pick.value, save);
 }
 
 export function convertDeal(row) {
@@ -128,6 +140,38 @@ export function logAnswer(object, row, type) {
     await api('/api/activities', 'POST', { on: object.collection.name, id: row.id, type, body: summary.value, occurred_at, web_link: link.value.trim(), ...(reply && { do_not_contact: stop.checked }) });
     refresh('contacts', 'deals', 'campaigns');
     toast(!reply || stop.checked ? 'Logged, and marked Do not contact' : 'Logged on the timeline');
+  });
+}
+
+// Builds a link whose visits and briefs are credited to this campaign.
+export async function taggedLink(row) {
+  let found;
+  try { found = await api(`/api/campaigns/${row.id}/link`); } catch (error) { toast(`Could not make a link. ${error.message}`, { error: true }); return false; }
+  const select = (list, value) => { const node = el('select', {}, ...list.map((item) => new Option(item.label ?? item, item.path ?? item))); if (value) node.value = value; return node; };
+  const page = select(found.pages);
+  const source = select(found.sources, found.utm_source);
+  const medium = select(found.mediums, found.utm_medium);
+  const tag = el('input', { value: found.utm_campaign, maxLength: 80, required: true });
+  const sure = el('input', { type: 'checkbox' });
+  const warning = el('label', { className: 'check' }, sure, el('span', {}, 'A link with the old tag was already copied. Changing it splits this campaign\u2019s results in two. Change it anyway.'));
+  const link = el('textarea', { rows: 3, readOnly: true, ariaLabel: 'Tagged link' });
+  const typed = () => (tag.value.trim() === found.utm_campaign ? found.utm_campaign : tag.value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9_]+/g, '-').slice(0, 80).replace(/^[-_]+|[-_]+$/g, ''));
+  const draw = () => {
+    link.value = `${found.site}${page.value}?${new URLSearchParams({ utm_source: source.value, utm_medium: medium.value, utm_campaign: typed() })}`;
+    warning.hidden = !found.shared || typed() === found.utm_campaign;
+    sure.required = !warning.hidden;
+  };
+  for (const node of [page, source, medium, tag]) node.addEventListener('input', draw);
+  draw();
+  return ask('Copy tagged link', [labelled('Page', page), labelled('Source', source), labelled('Medium', medium), labelled('Campaign tag', tag), warning, labelled('Link', link), text('Sources and mediums are edited in CRM Settings, Stages and dropdowns.')], 'Copy link', async () => {
+    const { url, item } = await api(`/api/campaigns/${row.id}/link`, 'POST', { page: page.value, utm_source: source.value, utm_medium: medium.value, utm_campaign: typed(), change_tag: sure.checked });
+    Object.assign(found, { utm_campaign: item.utm_campaign, shared: true });
+    tag.value = item.utm_campaign;
+    draw();
+    link.value = url;
+    refresh('campaigns');
+    try { await navigator.clipboard.writeText(url); } catch { link.select(); throw new Error('The link is ready, but your browser did not let it be copied. Copy it from the box above.'); }
+    toast('Link copied');
   });
 }
 

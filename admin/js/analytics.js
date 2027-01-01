@@ -1,4 +1,4 @@
-// UTM & Analytics. One report feeds Overview, Campaigns and Sources.
+// Web Analytics. One report feeds Overview, Campaigns and Sources.
 import { $, duration, el, number, when } from './dom.js';
 import { api } from './api.js';
 

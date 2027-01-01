@@ -1,6 +1,7 @@
 // Actions on top of the basics: convert, push to the pipeline, members and clone.
 import { log, now } from './activities.js';
 import { HttpError, json, readJson } from './http.js';
+import { freeTag } from './links.js';
 import { addMembers, openDeals } from './people.js';
 import { getRow, insert, readIds } from './resources.js';
 import { loadStages } from './stages.js';
@@ -65,11 +66,13 @@ export async function pushToPipeline(id, request, env, actor) {
   return json({ people: results.length, blocked: everyone.length - results.length, pushed: fresh.length, opportunities: body.create_opportunity === true ? done[0].meta.changes : 0 });
 }
 
-// POST /api/campaigns/:id/clone. Copies the setup, not the people or the results.
+// POST /api/campaigns/:id/clone. Copies the setup, not the people or the results,
+// and makes a tag of its own so that each campaign's visits can be told apart.
 // As with any new campaign, people come from the target list.
 export async function cloneCampaign(id, env, actor) {
-  const { name, list_id, channel, utm_campaign, criteria, message_subject, message_body } = await getRow(env, 'campaigns', id);
-  const copy = await insert(env, 'campaigns', { name: `${name.slice(0, 150)} (copy)`, list_id, channel, utm_campaign, criteria, message_subject, message_body, cloned_from: id }, actor);
+  const { name, list_id, channel, criteria, message_subject, message_body } = await getRow(env, 'campaigns', id);
+  const title = `${name.slice(0, 150)} (copy)`;
+  const copy = await insert(env, 'campaigns', { name: title, list_id, channel, utm_campaign: await freeTag(env, title), criteria, message_subject, message_body, cloned_from: id }, actor);
   return json({ item: await getRow(env, 'campaigns', copy) }, 201);
 }
 

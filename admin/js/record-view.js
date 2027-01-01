@@ -199,7 +199,7 @@ function calendarView(rows) {
 export function openCreate(target, preset = {}) {
   if (!isUsable(target)) return;
   // A deal created as lost still needs its reason.
-  const lost = target.id === 'opportunities' && isLost(preset) ? ['lost_reason', 'lost_note'] : [];
+  const lost = target.id === 'opportunities' && isLost(preset) ? ['lost_reason', 'lost_note', 'retry_on'] : [];
   const fields = [...target.create, ...lost].map((key) => fieldOf(target, key)).map((field) => (target.id === 'opportunities' && field.key === 'stage' && !lost.length ? { ...field, options: field.options.filter((key) => stageOf(key).kind !== 'lost') } : field));
   const form = recordForm(target, fields, { ...target.preset, ...preset }, async (data) => {
     const row = await target.collection.create(data);

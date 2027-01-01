@@ -2,8 +2,9 @@
 import { $, button, day, el, money, number, when } from './dom.js';
 import { api } from './api.js';
 import { badge, cell, recordChip } from './fields.js';
+import { reopenDeal } from './dialogs.js';
 import { describe } from './drawer.js';
-import { fieldOf, isOpenDeal, isOverdue, mine, needsFollowUp, OBJECTS, pipelineValue, rowsOf, titleOf, weighted } from './objects.js';
+import { fieldOf, followUpDate, isOpenDeal, isOverdue, isRetry, mine, needsFollowUp, OBJECTS, pipelineValue, rowsOf, titleOf, weighted } from './objects.js';
 import { kpiStrip, openCreate, pill } from './record-view.js';
 import { collections } from './store.js';
 import { emptyState, menuItem, openMenu, skeleton } from './ui.js';
@@ -18,11 +19,12 @@ const link = (object, row) => el('a', { className: 'record-link', href: `#crm/${
 const panel = (title, content, more) => el('section', { className: 'card panel' }, el('div', { className: 'panel-head' }, el('h2', {}, title), more), content);
 const quiet = (text) => el('p', { className: 'muted' }, text);
 const due = fieldOf(OBJECTS.opportunities, 'next_follow_up_date');
+const retry = fieldOf(OBJECTS.opportunities, 'retry_on');
 
 function followUps(rows) {
-  if (!rows.length) return quiet('You are caught up. Deals appear here when their next follow-up date arrives.');
-  return el('ul', { className: 'list follow-ups' }, ...rows.toSorted((a, b) => a.next_follow_up_date.localeCompare(b.next_follow_up_date)).map((row) => el('li', {}, link(OBJECTS.opportunities, row),
-    el('div', { className: 'facts' }, row.account_id && row.company && recordChip('companies', row.account_id, row.company), row.value !== null && el('span', {}, money(row.value)), el('span', {}, row.owner_email || 'No owner')), cell(due, row), badge(row.stage, fieldOf(OBJECTS.opportunities, 'stage')))));
+  if (!rows.length) return quiet('You are caught up. Deals appear here when their follow-up or try-again date arrives.');
+  return el('ul', { className: 'list follow-ups' }, ...rows.toSorted((a, b) => followUpDate(a).localeCompare(followUpDate(b))).map((row) => el('li', {}, link(OBJECTS.opportunities, row),
+    el('div', { className: 'facts' }, row.account_id && row.company && recordChip('companies', row.account_id, row.company), row.value !== null && el('span', {}, money(row.value)), el('span', {}, row.owner_email || 'No owner')), cell(isRetry(row) ? retry : due, row), ...(isRetry(row) ? [el('span', { className: 'badge warm' }, 'Try again'), button('Reopen', { ariaLabel: `Reopen ${row.title}`, onclick: () => reopenDeal(row) })] : [badge(row.stage, fieldOf(OBJECTS.opportunities, 'stage'))]))));
 }
 
 const PLACE = [['deal_id', 'deal_title', 'opportunities'], ['contact_id', 'contact_name', 'people'], ['account_id', 'account_name', 'companies']];

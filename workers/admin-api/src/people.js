@@ -44,7 +44,7 @@ export async function withAccounts(env, people, actor, owner = null) {
   return people.map((person) => ({ ...person, account_id: person.account_id ?? find(person) }));
 }
 
-const PERSON = ['name', 'email', 'account_id', 'phones', 'job_title', 'linkedin', 'source', 'stage', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'owner_email'];
+const PERSON = ['name', 'email', 'account_id', 'phones', 'job_title', 'linkedin', 'picked_reason', 'source', 'stage', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'owner_email'];
 // Inserts people whose email is not here yet. Existing people are never changed,
 // unless `fillBlanks` is set, and then only where they have nothing recorded.
 export async function addPeople(env, people, actor, { fillBlanks = false, owner = null } = {}) {
@@ -56,7 +56,7 @@ export async function addPeople(env, people, actor, { fillBlanks = false, owner 
   if (created.length) await log(env, 'contacts', [...fresh], { type: 'created' }, actor).run();
   const { results: known } = await env.DB.prepare('SELECT id, email FROM contacts WHERE email IN (SELECT value FROM json_each(?))').bind(JSON.stringify(rows.map((row) => row.email).filter(Boolean))).all();
   if (fillBlanks && known.length > created.length) {
-    const fill = ['account_id', 'phones', 'job_title', 'linkedin'];
+    const fill = ['account_id', 'phones', 'job_title', 'linkedin', 'picked_reason'];
     const old = known.filter((row) => !fresh.has(row.id)).map((row) => ({ ...rows.find((person) => person.email === row.email), id: row.id }));
     await env.DB.prepare(`UPDATE contacts SET ${fill.map((name) => `${name} = COALESCE(contacts.${name}, j.value ->> '${name}')`).join(', ')}, updated_by = ?2, updated_at = ?3
       FROM json_each(?1) j WHERE contacts.id = j.value ->> 'id' AND (${fill.map((name) => `(contacts.${name} IS NULL AND j.value ->> '${name}' IS NOT NULL)`).join(' OR ')})`)

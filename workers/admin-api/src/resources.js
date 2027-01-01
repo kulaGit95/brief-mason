@@ -3,6 +3,7 @@ import { hasTimeline, log, now } from './activities.js';
 import { clean, FIELDS } from './fields.js';
 import { HttpError, json, readJson } from './http.js';
 import { erase } from './people.js';
+import { checkTagChange } from './links.js';
 import { choicesFor } from './options.js';
 import { markOf, moveMark, notMarked } from './suppression.js';
 
@@ -16,7 +17,7 @@ const SELECT = {
   accounts: 'SELECT r.*, (SELECT COUNT(*) FROM sales_deals d WHERE d.account_id = r.id AND d.archived_at IS NULL) AS opportunities FROM accounts r',
   contacts: `SELECT r.*, a.name AS company, ${markOf('r.email')} AS do_not_contact, (SELECT json_group_array(json_object('id', l.id, 'name', l.name)) FROM list_members m JOIN lists l ON l.id = m.list_id WHERE m.contact_id = r.id AND l.archived_at IS NULL) AS lists
     FROM contacts r LEFT JOIN accounts a ON a.id = r.account_id`,
-  deals: `SELECT r.*, a.name AS company, a.account_type, c.name AS contact, c.email AS contact_email, ${markOf('c.email')} AS do_not_contact
+  deals: `SELECT r.*, a.name AS company, a.account_type, c.name AS contact, c.email AS contact_email, c.picked_reason, ${markOf('c.email')} AS do_not_contact
     FROM sales_deals r LEFT JOIN accounts a ON a.id = r.account_id LEFT JOIN contacts c ON c.id = r.contact_id`,
   tasks: `SELECT r.*, r.linked_type || '/' || r.linked_id AS linked, CASE r.linked_type WHEN 'accounts' THEN (SELECT name FROM accounts WHERE id = r.linked_id)
     WHEN 'contacts' THEN (SELECT name FROM contacts WHERE id = r.linked_id) WHEN 'deals' THEN (SELECT title FROM sales_deals WHERE id = r.linked_id) END AS linked_name FROM tasks r`,
@@ -37,10 +38,11 @@ export async function getRow(env, resource, id) {
   return shape(resource, row);
 }
 
-function explain(error) {
+export function explain(error) {
   const text = String(error?.message);
   if (/UNIQUE constraint failed: accounts\.domain/.test(text)) return new HttpError(409, 'A company with this domain already exists. It may be archived.');
   if (/UNIQUE constraint failed: contacts\.email/.test(text)) return new HttpError(409, 'A person with this email already exists. They may be archived.');
+  if (/UNIQUE constraint failed: .*(utm_campaign|campaigns_tag)/.test(text)) return new HttpError(409, 'Another campaign already uses this tag. It may be archived.');
   if (/UNIQUE constraint failed: .*lists/.test(text)) return new HttpError(409, 'A list with this name already exists.');
   if (/FOREIGN KEY constraint failed/.test(text)) return new HttpError(422, 'The linked record no longer exists.');
   return error;
@@ -69,6 +71,7 @@ export function settle(resource, data, old = {}, stages) {
   const stage = stages.get(data.stage ?? old.stage) ?? stages.role('entry');
   const moved = stage.key !== old.stage;
   if (stage.kind === 'lost' && !(data.lost_reason ?? (moved ? null : old.lost_reason))) throw new HttpError(422, 'Choose a lost reason.');
+  if (data.retry_on && stage.kind !== 'lost') throw new HttpError(422, 'Only a lost opportunity can have a try-again date.');
   // A probability set by hand survives a move between open stages.
   if (data.probability === null) Object.assign(data, { probability: stage.probability, probability_by_hand: 0 });
   else if ('probability' in data) data.probability_by_hand = 1;
@@ -77,7 +80,7 @@ export function settle(resource, data, old = {}, stages) {
     data.stage = stage.key;
     if (stage.kind === 'open') data.closed_at = null;
     else Object.assign(data, { probability: stage.probability, probability_by_hand: 0, closed_at: now(), next_follow_up_date: null });
-    if (stage.kind !== 'lost') Object.assign(data, { lost_reason: null, lost_note: null });
+    if (stage.kind !== 'lost') Object.assign(data, { lost_reason: null, lost_note: null, retry_on: null });
   }
   return data;
 }
@@ -129,6 +132,7 @@ export async function update(resource, id, request, env, actor) {
   const edited = Object.keys(data).filter((key) => data[key] !== old[key]);
   settle(resource, data, old, stages);
   if (archiving) data.archived_at = body.archived ? now() : null;
+  if (resource === 'campaigns' && edited.includes('utm_campaign')) checkTagChange(old, data.utm_campaign, body.change_tag);
   if (!Object.keys(data).length) {
     if ('archived' in body) return json({ item: old });
     throw new HttpError(422, `Send at least one of ${Object.keys(FIELDS[resource]).join(', ')}.`);
@@ -143,7 +147,7 @@ export async function update(resource, id, request, env, actor) {
       const lost = to?.kind === 'lost';
       statements.push(log(env, resource, id, { type: 'stage_change', from: stages.get(old.stage), to, subject: lost ? options.label('lost_reason', data.lost_reason) : null, body: lost ? data.lost_note ?? null : null }, actor));
     }
-    const rest = edited.filter((key) => key !== 'stage' && !(edited.includes('stage') && key.startsWith('lost_')));
+    const rest = edited.filter((key) => key !== 'stage' && !(edited.includes('stage') && (key.startsWith('lost_') || key === 'retry_on')));
     if (rest.length) statements.push(log(env, resource, id, { type: 'updated', subject: rest.map((key) => key.replace(/_id$/, '').replace(/_/g, ' ')).join(', ') }, actor));
   }
   if (resource === 'contacts' && edited.includes('email') && old.email) statements.push(...moveMark(env, old.email, data.email));

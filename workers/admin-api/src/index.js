@@ -9,6 +9,7 @@ import { syncOutlook } from './outlook.js';
 import { receiveBrief, syncOutreach } from './outreach.js';
 import { deleteExpiredBriefs } from './people.js';
 import { assignOwner, create, getRow, isResource, list, remove, update } from './resources.js';
+import { linkChoices, makeLink } from './links.js';
 import { optionRoutes } from './options.js';
 import { setMark } from './suppression.js';
 import { stageRoutes } from './stages.js';
@@ -53,6 +54,8 @@ async function route(request, env, ctx) {
     const act = `${method} ${resource}/${action}`;
     if (record && act === 'POST deals/convert') { await readJson(request); return convert(record, env, actor); }
     if (record && act === 'POST contacts/do-not-contact') return setMark(record, request, env, actor);
+    if (record && act === 'GET campaigns/link') return linkChoices(record, env);
+    if (record && act === 'POST campaigns/link') return makeLink(record, request, env, actor);
     if (record && act === 'POST campaigns/clone') { await readJson(request); return cloneCampaign(record, env, actor); }
     if (record && act === 'POST lists/push-to-pipeline') return pushToPipeline(record, request, env, actor);
     if (record && action === 'members' && ['lists', 'campaigns'].includes(resource) && ['GET', 'POST', 'DELETE'].includes(method)) return members(resource.slice(0, -1), record, request, env, actor);
