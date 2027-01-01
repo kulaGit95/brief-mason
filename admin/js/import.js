@@ -13,8 +13,8 @@ const plain = (text) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
 // The column names a file can supply, as the API knows them.
 const COLUMNS = {
   companies: [['name', 'Name'], ['domain', 'Domain'], ['account_type', 'Account type'], ['owner_email', 'Account owner'], ['linkedin', 'LinkedIn'], ['address', 'Address']],
-  people: [['name', 'Name'], ['email', 'Email', 'Emails'], ['company', 'Company'], ['company_domain', 'Company domain'], ['phones', 'Phones', 'Phone'], ['job_title', 'Job title', 'Title'], ['linkedin', 'LinkedIn'], ['source', 'Source'], ['owner_email', 'Owner']],
-  opportunities: [['title', 'Title'], ['company', 'Company'], ['company_domain', 'Company domain'], ['contact_email', 'Contact email'], ['stage', 'Stage'], ['value', 'Est. value', 'Value'], ['probability', 'Probability'], ['lead_source', 'Lead source'], ['next_follow_up_date', 'Next follow-up'], ['lost_reason', 'Lost reason'], ['lost_note', 'Lost note'], ['owner_email', 'Owner']],
+  people: [['name', 'Name'], ['email', 'Email', 'Emails'], ['company', 'Company'], ['company_domain', 'Company domain'], ['phones', 'Phones', 'Phone'], ['job_title', 'Job title', 'Title'], ['linkedin', 'LinkedIn'], ['picked_reason', 'Why picked', 'Picked reason'], ['source', 'Source'], ['owner_email', 'Owner']],
+  opportunities: [['title', 'Title'], ['company', 'Company'], ['company_domain', 'Company domain'], ['contact_email', 'Contact email'], ['stage', 'Stage'], ['value', 'Est. value', 'Value'], ['probability', 'Probability'], ['lead_source', 'Lead source'], ['next_follow_up_date', 'Next follow-up'], ['lost_reason', 'Lost reason'], ['lost_note', 'Lost note'], ['retry_on', 'Try again on'], ['owner_email', 'Owner']],
   tasks: [['title', 'Title'], ['status', 'Status'], ['due_date', 'Due date'], ['owner_email', 'Assignee'], ['contact_email', 'Contact email'], ['company', 'Company'], ['notes', 'Notes']],
   lists: [['name', 'Name'], ['description', 'Description or criteria', 'Description'], ['source', 'Source'], ['owner_email', 'Owner']],
 };

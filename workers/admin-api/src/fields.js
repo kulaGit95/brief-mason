@@ -87,6 +87,16 @@ const ref = {
     return id;
   },
 };
+// A campaign's name as it appears in a link: "Q1 Push!" becomes q1-push.
+export function toTag(value) {
+  return value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9_]+/g, '-').slice(0, 80).replace(/^[-_]+|[-_]+$/g, '') || null;
+}
+const tag = {
+  clean(value, key) {
+    const result = asText(value, key);
+    return result ? toTag(result) ?? fail(`Use letters and numbers in ${label(key)}.`) : null;
+  },
+};
 export function toDomain(value) {
   const host = asText(value, 'domain').toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/^www\./, '').split(/[/?#:]/)[0];
   if (!host) return null;
@@ -96,11 +106,11 @@ export function toDomain(value) {
 
 export const FIELDS = {
   accounts: { name: text(160, true), domain: { clean: toDomain }, account_type: one(['prospect', 'customer', 'partner']), linkedin: text(300), address: text(400), owner_email: email },
-  contacts: { name: text(120, true), email, account_id: ref, phones: text(200), job_title: text(160), linkedin: text(300), source: option('source'), stage: stage(true), utm_source: text(200), utm_medium: text(200), utm_campaign: text(200), utm_content: text(200), owner_email: email },
-  deals: { title: text(200, true), account_id: ref, contact_id: ref, stage: stage(false), value: numeric(0, 1e12), probability: numeric(0, 100, true), lead_source: option('source'), lost_reason: option('lost_reason', { nullable: true }), lost_note: text(4000), next_follow_up_date: date, owner_email: email },
+  contacts: { name: text(120, true), email, account_id: ref, phones: text(200), job_title: text(160), linkedin: text(300), picked_reason: text(500), source: option('source'), stage: stage(true), utm_source: text(200), utm_medium: text(200), utm_campaign: text(200), utm_content: text(200), owner_email: email },
+  deals: { title: text(200, true), account_id: ref, contact_id: ref, stage: stage(false), value: numeric(0, 1e12), probability: numeric(0, 100, true), lead_source: option('source'), lost_reason: option('lost_reason', { nullable: true }), lost_note: text(4000), next_follow_up_date: date, retry_on: date, owner_email: email },
   tasks: { title: text(200, true), status: one(['To do', 'In progress', 'Done']), due_date: date, notes: text(20_000), linked_type: one(['accounts', 'contacts', 'deals'], true), linked_id: ref, owner_email: email },
   lists: { name: text(160, true), description: text(4000), source: option('source', { only: ['claude_hunt', 'outlook_import', 'manual'] }), owner_email: email },
-  campaigns: { name: text(160, true), list_id: ref, channel: option('channel'), status: one(['Draft', 'Active', 'Paused', 'Completed']), utm_campaign: text(200), criteria: text(4000), message_subject: text(300), message_body: text(20_000), start_date: date, end_date: date, owner_email: email },
+  campaigns: { name: text(160, true), list_id: ref, channel: option('channel'), status: one(['Draft', 'Active', 'Paused', 'Completed']), utm_campaign: tag, criteria: text(4000), message_subject: text(300), message_body: text(20_000), start_date: date, end_date: date, owner_email: email },
 };
 
 // Keeps only known fields. A blank choice falls back to the column's default.

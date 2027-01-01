@@ -11,6 +11,6 @@ export const APPS = {
       ['CRM Settings', [['setup', 'Stages and dropdowns', 'options'], ['settings', 'Connections', 'settings']]],
     ],
   },
-  analytics: { name: 'UTM & Analytics', groups: [['Reports', [['overview', 'Overview', 'chart'], ['campaigns', 'Campaigns', 'megaphone'], ['sources', 'Sources', 'link'], ['funnels', 'Funnels', 'funnel']]]] },
+  analytics: { name: 'Web Analytics', groups: [['Reports', [['overview', 'Overview', 'chart'], ['campaigns', 'Campaigns', 'megaphone'], ['sources', 'Sources', 'link'], ['funnels', 'Funnels', 'funnel']]]] },
   settings: { name: 'Settings', groups: [['Platform', [['platform', 'Platform settings', 'settings']]]] },
 };

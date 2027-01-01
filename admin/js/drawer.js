@@ -1,10 +1,10 @@
 // The record drawer. It opens from the address (#crm/people/12), so links and Back work.
 import { $, button, day, el, icon, when } from './dom.js';
 import { api } from './api.js';
-import { addTo, cloneCampaign, convertDeal, logAnswer, moveTo, openDialog, pushToPipeline, setDoNotContact } from './dialogs.js';
+import { addTo, cloneCampaign, convertDeal, logAnswer, moveTo, openDialog, pushToPipeline, reopenDeal, setDoNotContact, taggedLink } from './dialogs.js';
 import { avatar, badge, control, liveField, stopBadge, stopText } from './fields.js';
 import { isFavorite, toggleFavorite } from './favorites.js';
-import { fieldOf, funnel, isBlank, isWon, OBJECTS, rowsOf, titleOf, toneOf } from './objects.js';
+import { fieldOf, funnel, isBlank, isLost, isWon, OBJECTS, rowsOf, titleOf, toneOf } from './objects.js';
 import { focusRecord, kpiStrip, openCreate } from './record-view.js';
 import { collections, refresh } from './store.js';
 import { emptyState, menuItem, openMenu, skeleton, toast } from './ui.js';
@@ -51,6 +51,8 @@ function homeTab(object, row) {
   const groups = GROUPS.map((name) => [name, rest.filter((field) => field.group === name && !(field.readonly && isBlank(row[field.key])))]).filter(([, fields]) => fields.length);
   const links = el('div', { id: 'drawer-links' }, ...linksOf(object, row));
   return [object.id === 'campaigns' && el('dl', { className: 'kpis steps-strip' }, ...kpiStrip(funnel(row))),
+    object.id === 'campaigns' && !row.archived_at && button('Copy tagged link', { icon: 'link', onclick: () => taggedLink(rowOf()) }),
+    object.id === 'opportunities' && isLost(row) && button('Reopen', { icon: 'sync', onclick: async () => { if (await reopenDeal(rowOf(), save) && open) drawTab(); } }),
     object.id === 'opportunities' && isWon(row) && !row.converted_at && button('Convert to client', { className: 'btn primary', icon: 'handshake', onclick: () => convertDeal(rowOf()) }),
     links, ...groups.map(([name, fields]) => el('details', { open: true }, el('summary', {}, name, icon('chevron')), ...fields.map((field) => {
       const item = liveField(field, row, save);
@@ -228,6 +230,7 @@ function recordMenu(closeMenu) {
   const { collection } = object;
   const archived = Boolean(row.archived_at);
   return [
+    object.id === 'campaigns' && !archived && menuItem('Copy tagged link', () => { closeMenu(); taggedLink(row); }, { icon: 'link' }),
     object.id === 'campaigns' && menuItem('Duplicate campaign', () => { closeMenu(); cloneCampaign(row); }, { icon: 'copy' }),
     object.id === 'people' && menuItem(row.do_not_contact ? 'Allow contact again' : 'Mark Do not contact', () => { closeMenu(); setDoNotContact(rowOf(), !row.do_not_contact).then((saved) => saved && loadActivities()); }, { icon: 'mail', disabled: !row.email }),
     menuItem(archived ? 'Restore' : 'Archive', async () => {
@@ -340,11 +343,11 @@ function refreshRecord() {
     if (state === 'ready') toast('That record is no longer here.');
     return close();
   }
-  if (!open.built) { open.built = true; build(); drawer.focus(); return; }
   const key = `${row.stage}|${row.converted_at}|${row.total}|${row.sent}|${row.replied}`;
+  if (!open.built) { Object.assign(open, { built: true, key }); build(); drawer.focus(); return; }
   for (const item of open.fields) item.sync(row);
   // The convert button and funnel depend on these. Typing is never interrupted.
-  if (open.tab === 'Home' && open.key !== undefined && open.key !== key && !$('drawer-panel').contains(document.activeElement)) drawTab();
+  if (open.tab === 'Home' && open.key !== key && !$('drawer-panel').contains(document.activeElement)) drawTab();
   open.key = key;
   redrawActivity();
 }

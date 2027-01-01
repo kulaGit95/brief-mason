@@ -74,6 +74,10 @@ The old website works with the new Worker. The other way round, briefs still arr
 
 `0006_do_not_contact.sql` adds the list of addresses, and **cuts saved emails to 255 characters for good**. Back up first.
 
+### Campaign tags and releasing everything
+
+`0007_leads_and_links.sql` makes campaign tags unique. If campaigns share one, the oldest keeps it and the others lose theirs. `0003` to `0007` are released together, in the order above.
+
 ## API
 
 Access means a signed-in admin. Every change is stamped with that admin's email from the Access token. Emails sent in a request body are ignored.
@@ -97,7 +101,8 @@ Access means a signed-in admin. Every change is stamped with that admin's email 
 | `POST /api/deals/:id/convert` | Access | The deal must be in the won stage and have a company |
 | `GET`, `POST`, `DELETE /api/lists/:id/members` | Access | `contact_ids` or `account_ids`. Campaigns have the same route. |
 | `POST /api/lists/:id/push-to-pipeline` | Access | `contact_ids`, `create_opportunity` |
-| `POST /api/campaigns/:id/clone` | Access | Makes a draft |
+| `POST /api/campaigns/:id/clone` | Access | Makes a draft with a tag of its own |
+| `GET`, `POST /api/campaigns/:id/link` | Access | `GET` gives the choices. `POST {page, utm_source, utm_medium, utm_campaign}` saves them and returns the tagged `url`. Changing a tag after a link was made needs `change_tag: true`. |
 | `GET`, `POST /api/activities` | Access | The timeline of one record, or of everything. `POST` logs `note`, `call`, `email_sent`, `email_received` or `email_bounced`, with optional `occurred_at`, `web_link` and, for a reply, `do_not_contact`. Emails keep 255 characters. |
 | `POST /api/contacts/:id/do-not-contact` | Access | `{on}`, true or false |
 | `POST /api/import/:object` | Access | `companies`, `people`, `opportunities`, `tasks` or `lists`. Up to 1000 rows. A preview unless `dry_run` is `false`. Existing records are skipped. |
@@ -117,6 +122,7 @@ curl https://admin.briefmason.com/api/outreach/sync \
 - In `updates`, `email`, `subject` and `sent_status` (Draft, Scheduled, Sent, Bounced, Replied) are required. Times need a time zone. `replied_at` is optional. Each `wave` is a campaign.
 - Up to 500 of each per call. If one is invalid, none are saved.
 - Existing records only have their blanks filled in.
+- A contact can have `picked_reason`, up to 500 characters, saying why they were chosen. An existing reason is never replaced.
 - Sent moves a person and their open deals to the stage with the `contacted` role, and Replied to the one with `replied` (Contacted and Lead, unless you change them). Nothing moves backwards.
 - Anyone marked Do not contact comes back in `blocked`, a list of email addresses. They are not created, filled in or added to a list. Emails to them are still logged if they are in the CRM. Drop these addresses from your next search.
 - Bounced marks the address Do not contact.

@@ -249,8 +249,9 @@ Today the timeline accepts only notes, calls and sent emails, so a reply cannot 
 - [ ] Send a 2,000-character email from a record, and 255 characters are stored
 
 # Part 6. Finding and retrying leads
-- **Why picked:** people gain `picked_reason`, up to 500 characters. Imports and outreach sync accept it. It shows on the person and as a list column. An existing reason is never overwritten.
+- **Why picked:** people gain `picked_reason`, up to 500 characters. Imports and outreach sync accept it. It shows on the person and as a list column. An existing reason is never overwritten by either. It also shows on the person's opportunities.
 - **Try again:** closing a deal as lost offers an optional date, saved as `retry_on`. On that day the deal appears under "Needs follow-up", marked "Try again", with a button to reopen it in a stage you choose. Reopening clears the date.
+- **Only lost deals** can have a try-again date. It does not hold back the 6-month privacy cleanup, and the dialog says so for website leads.
 
 ## Done when
 - [ ] Import a file with a `picked_reason` column, and the reason shows on each person
@@ -265,7 +266,8 @@ On a campaign: **Copy tagged link**.
 4. Copy the link.
 
 - **Starting names:** sources `outreach`, `linkedin`, `partner`; mediums `email`, `social`, `referral`.
-- **Tags are unique** among campaigns, including archived ones.
+- **Tags are unique** among campaigns, including archived ones. If a name gives a tag that is taken, a number is added.
+- **Archived sources and mediums** are not offered, except on a campaign that already uses one. Links already shared keep working.
 - **Changing a tag** after its link was copied shows a warning, because results would split in two.
 - **Cloning a campaign makes a new tag.** Today the clone copies the old tag, which would mix both campaigns' results.
 - **Storage:** `campaigns` gains `utm_source`, `utm_medium` and `link_copied_at`.

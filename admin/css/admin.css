@@ -267,6 +267,7 @@ select.badge.good, select.badge.c-terracotta { background-image: url("data:image
 .tab:focus-visible, #drawer-panel:focus-visible { outline-offset: -2px; }
 #drawer-panel { flex: 1; padding: 1rem 1.125rem; overflow-y: auto; }
 #drawer-panel > .btn, #drawer-panel > .muted { margin-top: 1rem; }
+#drawer-panel > .btn { margin-bottom: 1rem; }
 #drawer-panel .empty-state { padding-block: 2.5rem; }
 .linked { margin-bottom: 1rem; } .chips { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 0.5rem; }
 details + details { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--border); }
