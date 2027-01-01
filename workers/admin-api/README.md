@@ -1,6 +1,6 @@
 # Command Center (admin.briefmason.com)
 
-One Cloudflare Worker serves the dashboard (`admin/index.html`) and its API. Leads and outreach live in D1 (`migrations/`), and Cloudflare Access handles sign-in. It is separate from the website's Pages project, so `npm run deploy` does not touch it.
+One Cloudflare Worker serves the dashboard (`admin/index.html`) and its API. CRM records live in D1 (`migrations/`), and Cloudflare Access handles sign-in. It is separate from the website's Pages project, so `npm run deploy` does not touch it.
 
 Run every command from the repository root.
 
@@ -49,15 +49,30 @@ Run every command from the repository root.
 
 After later changes, run the `deploy` command again, with `d1 migrations apply` first if you added a migration.
 
+### Moving from leads to the Sales tables
+
+`0002_sales.sql` copies `leads` and `outreach_log` into the new tables. The new Worker needs those tables, and a lead saved by the old Worker after the copy is left behind. So apply the migration and deploy straight after it. The old tables stay in place, so the previous version still runs if you roll back.
+
 ## API
+
+Access means a signed-in admin. Every change is stamped with that admin's email from the Access token. Emails sent in a request body are ignored.
 
 | Endpoint | Who can call it | Notes |
 |---|---|---|
 | `GET /api/ga4/utm` | Access | `days` = 7, 28 or 90; `exclude_country=IN` leaves out India. Cached for 10 minutes. |
-| `GET /api/leads` | Access | `status`, `wave`, `q`, `limit` (up to 500), `offset` |
-| `POST /api/leads` | Access or API key | With the API key, a repeat email adds to that lead's notes and updates its source. Otherwise it returns 409. |
-| `PATCH /api/leads/:id` | Access | Any lead field |
-| `DELETE /api/leads/:id` | Access | Also deletes the lead's outreach history |
+| `GET /api/me` | Access | Your email, and the addresses to suggest as owners |
+| `GET`, `POST /api/{resource}` | Access | `accounts`, `contacts`, `deals`, `tasks`, `lists` or `campaigns`. `limit` (up to 500), `offset`, `archived` = 0, 1 or all. |
+| `GET`, `PATCH`, `DELETE /api/{resource}/:id` | Access | `DELETE` archives. `PATCH {"archived": false}` restores. |
+| `DELETE /api/contacts/:id?permanent=true` | Access | Erases a person. See Automatic cleanup. |
+| `POST /api/{resource}/bulk` | Access | `{ids, owner_email}` |
+| `POST /api/deals/:id/convert` | Access | The deal must be Closed Won and have a company |
+| `GET`, `POST`, `DELETE /api/lists/:id/members` | Access | `contact_ids` or `account_ids`. Campaigns have the same route. |
+| `POST /api/lists/:id/push-to-pipeline` | Access | `contact_ids`, `create_opportunity` |
+| `POST /api/campaigns/:id/clone` | Access | Makes a draft |
+| `GET`, `POST /api/activities` | Access | The timeline of one record, or of everything |
+| `POST /api/import/:object` | Access | `companies`, `people`, `opportunities`, `tasks` or `lists`. Up to 1000 rows. A preview unless `dry_run` is `false`. Existing records are skipped. |
+| `POST /api/integrations/outlook/sync` | Access | Returns 409 until Outlook is connected |
+| `POST /api/leads` | API key | The website form. Saves a contact, a note and a deal in New. |
 | `POST /api/outreach/sync` | API key | See below |
 
 ### Outreach sync
@@ -68,22 +83,23 @@ curl https://admin.briefmason.com/api/outreach/sync \
   -d '{"updates":[{"email":"dana@example.com","name":"Dana Lee","company":"Acme","subject":"Q1 proposal capacity","wave":"Wave 1","scheduled_at":"2026-12-30T14:00:00Z","sent_status":"Scheduled"}]}'
 ```
 
-- `email`, `subject` and `sent_status` (Draft, Scheduled, Sent, Bounced, Replied) are required. Times need a time zone. `replied_at` is optional.
-- Up to 500 updates per call. If one is invalid, none are saved.
-- An unknown email becomes a new lead. The same email, subject and wave updates the existing row, and never moves it back a step.
-- Sent moves a New lead to Contacted. Replied moves a New or Contacted lead to Replied.
+- Send `updates` about emails, `contacts` and `companies` from hunting, or both. `list` puts the contacts in a list with that name.
+- In `updates`, `email`, `subject` and `sent_status` (Draft, Scheduled, Sent, Bounced, Replied) are required. Times need a time zone. `replied_at` is optional. Each `wave` is a campaign.
+- Up to 500 of each per call. If one is invalid, none are saved.
+- Existing records only have their blanks filled in.
+- Sent moves a person and their open deals to Contacted, and Replied moves them to Lead. Nothing moves backwards.
 
 ## Automatic cleanup
 
-Every day at 20:30 UTC the Worker deletes leads, with their outreach history, when all of these are true:
+Every day at 20:30 UTC the Worker erases people when all of these are true:
 
-- the source is `connect`
-- the status is not Won
-- nothing on the lead has changed for `retentionMonths` (`src/data/connect.mjs`, now 6), counting a month as 30 days
+- the source is Website form
+- they have no Closed Won deal, and their company is not a customer
+- nothing about them, their deals or their timeline has changed for `retentionMonths` (`src/data/connect.mjs`, now 6), counting a month as 30 days
 
-This backs the promise on `/privacy`. **Mark clients as Won**, or their lead goes too. Editing a status or note restarts the clock, so delete a lead by hand if you edit it long after the last contact. A lead from outreach who sends a brief becomes a `connect` lead, so the same rule applies.
+Erasing removes the person, their timeline, their tasks and any deal that was not won. This backs the promise on `/privacy`. **Mark clients' deals as Closed Won**, or they go too. Archiving does not count as deleting.
 
-The number deleted is in the Worker's logs. If someone asks you to delete their brief, remove it from the `INTAKE` KV namespace as well as from the CRM.
+The number erased is in the Worker's logs. If someone asks you to delete their brief, use **Erase personal data** in their record's menu, and remove it from the `INTAKE` KV namespace as well.
 
 ## Run locally
 

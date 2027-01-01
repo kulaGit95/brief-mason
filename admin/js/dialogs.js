@@ -1,0 +1,118 @@
+// Dialogs for actions that touch more than one field or record.
+import { $, button, el, plural } from './dom.js';
+import { api } from './api.js';
+import { control } from './fields.js';
+import { LOST_REASONS, OBJECTS, rowsOf } from './objects.js';
+import { collections, refresh, session } from './store.js';
+import { toast } from './ui.js';
+
+export function openDialog(title, ...content) {
+  const dialog = $('dialog');
+  const close = button('', { icon: 'close', className: 'icon-btn', ariaLabel: 'Close', onclick: () => { if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close(); } });
+  dialog.replaceChildren(el('div', { className: 'dialog-head' }, el('h2', { id: 'dialog-title' }, title), close), ...content);
+  dialog.showModal();
+  dialog.querySelector('input, select, textarea')?.focus();
+  return dialog;
+}
+
+// A small form. `run` should throw to show a problem and keep the dialog open.
+// Resolves to true once it has run, or false if the dialog is closed first.
+function ask(title, fields, label, run) {
+  return new Promise((resolve) => {
+    let done = false;
+    const problem = el('p', { className: 'problem', role: 'alert' });
+    const send = button(label, { className: 'btn primary', type: 'submit' });
+    const form = el('form', { method: 'dialog' }, ...fields, problem, el('div', { className: 'actions' }, button('Cancel', { onclick: () => $('dialog').close() }), send));
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      send.disabled = true;
+      problem.textContent = '';
+      try { await run(); done = true; $('dialog').close(); } catch (error) { problem.textContent = error.message; }
+      send.disabled = false;
+    });
+    openDialog(title, form).addEventListener('close', () => resolve(done), { once: true });
+  });
+}
+const labelled = (label, input) => el('label', { className: 'field' }, el('span', {}, label), input);
+const text = (words) => el('p', { className: 'muted' }, words);
+
+// Every stage change goes through here, wherever it starts. Closed Lost asks why
+// first, and Closed Won offers to convert. Resolves to true if it was saved.
+export async function moveTo(object, row, stage, save = (change, label) => object.collection.update(row.id, change, label)) {
+  const label = `the move to ${stage}`;
+  if (object.collection !== collections.deals) return save({ [object.stageKey]: stage }, label);
+  if (stage === 'Closed Lost') {
+    const reason = el('select', { required: true }, new Option('Choose a reason', ''), ...LOST_REASONS.map((name) => new Option(name, name)));
+    const note = el('textarea', { rows: 3, maxLength: 4000 });
+    let change;
+    await ask(`Close ${row.title} as lost`, [labelled('Lost reason', reason), labelled('Note (optional)', note)], 'Close as lost', async () => { change = { stage, lost_reason: reason.value, lost_note: note.value.trim() || null }; });
+    return change ? save(change, label) : false;
+  }
+  const saved = await save({ stage }, label);
+  if (saved && stage === 'Closed Won' && !row.converted_at) convertDeal(row);
+  return saved;
+}
+
+export function convertDeal(row) {
+  if (!row.account_id) return void toast('Link a company to this opportunity, then convert it to a client.');
+  return ask('Convert to client', [text(`${row.company} becomes a customer and appears under Customers. Its SharePoint folder will be created here once SharePoint is connected.`)], 'Convert to client', async () => {
+    await api(`/api/deals/${row.id}/convert`, 'POST', {});
+    refresh('deals', 'accounts');
+    toast(`${row.company} is now a client`);
+  });
+}
+
+export function assignOwner(object, ids) {
+  const owner = control({ key: 'owner', type: 'email', owner: true }, { owner: session.email });
+  return ask(`Assign an owner to ${plural(ids.length, object.one, object.label.toLowerCase())}`, [labelled('Owner email', owner), text('Leave it empty to remove the owner.')], 'Assign owner', async () => {
+    const { updated } = await api(`/api/${object.collection.name}/bulk`, 'POST', { ids, owner_email: owner.value.trim() });
+    refresh(object.collection.name);
+    toast(`Updated ${plural(updated, object.one, object.label.toLowerCase())}`);
+  });
+}
+
+// Adds people, or everyone at the chosen companies, to a list or campaign.
+export async function addTo(kind, key, ids) {
+  const page = `${kind}s`;
+  await collections[page].load();
+  const existing = rowsOf(OBJECTS[page]);
+  const pick = el('select', {}, ...existing.map((row) => new Option(row.name, row.id)), new Option(`New ${kind}`, 'new'));
+  const name = el('input', { maxLength: 160 });
+  const naming = labelled(`New ${kind} name`, name);
+  const show = () => { naming.hidden = pick.value !== 'new'; name.required = pick.value === 'new'; };
+  pick.addEventListener('change', show);
+  show();
+  return ask(`Add to a ${kind}`, [labelled(kind === 'list' ? 'List' : 'Campaign', pick), naming, key === 'account_ids' && text('Adds everyone in People who works at the chosen companies.')].filter(Boolean), `Add to ${kind}`, async () => {
+    const id = pick.value === 'new' ? (await collections[page].create({ name: name.value.trim() })).id : Number(pick.value);
+    if (pick.value === 'new') { pick.prepend(new Option(name.value.trim(), id)); pick.value = id; show(); } // So trying again does not make two.
+    const { added, found } = await api(`/api/${page}/${id}/members`, 'POST', { [key]: ids });
+    refresh(page, 'contacts');
+    toast(found === 0 ? 'No people are linked to those companies yet.' : `Added ${plural(added, 'person', 'people')}${found > added ? `. ${found - added} already there` : ''}`);
+  });
+}
+
+export function pushToPipeline(listId, ids) {
+  const also = el('input', { type: 'checkbox' });
+  return ask('Push to Sales Pipeline', [text(`${plural(ids.length, 'person enters', 'people enter')} the pipeline at New. Anyone already further along stays where they are.`), el('label', { className: 'check' }, also, el('span', {}, 'Also create a linked Opportunity card'))], 'Push to pipeline', async () => {
+    const result = await api(`/api/lists/${listId}/push-to-pipeline`, 'POST', { contact_ids: ids, create_opportunity: also.checked });
+    refresh('contacts', 'deals', 'accounts', 'campaigns');
+    toast(`Pushed ${plural(result.pushed, 'person', 'people')}${also.checked ? ` and created ${plural(result.opportunities, 'opportunity', 'opportunities')}` : ''}`);
+  });
+}
+
+export async function cloneCampaign(row) {
+  try {
+    const { item } = await api(`/api/campaigns/${row.id}/clone`, 'POST', {});
+    await collections.campaigns.load({ again: true });
+    location.hash = `#crm/campaigns/${item.id}`;
+    toast(`Duplicated ${row.name} as a draft`);
+  } catch (error) { toast(`Could not duplicate the campaign. ${error.message}`, { error: true }); }
+}
+
+export async function syncOutlook() {
+  try {
+    const { stored } = await api('/api/integrations/outlook/sync', 'POST', {});
+    refresh('contacts', 'deals', 'campaigns');
+    toast(`Synced ${plural(stored, 'email', 'emails')}`);
+  } catch (error) { toast(error.message, { error: true, action: { label: 'Open CRM settings', run: () => { location.hash = '#crm/settings'; } } }); }
+}

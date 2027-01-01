@@ -1,25 +1,39 @@
-// Import [Object]: choose a file, match its columns, then add the records.
+// Import [Object]: choose a file, match its columns, preview, then save. The
+// preview is a dry run on the server, which applies the same rules as the save.
 import { $, button, el, plural } from './dom.js';
+import { api } from './api.js';
 import { download, parseFile, toCsv } from './csv.js';
-import { countLabel, fieldOf, isUsable, optionsOf } from './objects.js';
+import { openDialog } from './dialogs.js';
+import { countLabel, nouns } from './objects.js';
+import { refresh } from './store.js';
 import { toast } from './ui.js';
 
-const LIMIT = 500;
+const LIMIT = 1000;
 const plain = (text) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+// The column names a file can supply, as the API knows them.
+const COLUMNS = {
+  companies: [['name', 'Name'], ['domain', 'Domain'], ['account_type', 'Account type'], ['owner_email', 'Account owner'], ['linkedin', 'LinkedIn'], ['address', 'Address']],
+  people: [['name', 'Name'], ['email', 'Email', 'Emails'], ['company', 'Company'], ['company_domain', 'Company domain'], ['phones', 'Phones', 'Phone'], ['job_title', 'Job title', 'Title'], ['linkedin', 'LinkedIn'], ['source', 'Source'], ['owner_email', 'Owner']],
+  opportunities: [['title', 'Title'], ['company', 'Company'], ['company_domain', 'Company domain'], ['contact_email', 'Contact email'], ['stage', 'Stage'], ['value', 'Est. value', 'Value'], ['probability', 'Probability'], ['lead_source', 'Lead source'], ['next_follow_up_date', 'Next follow-up'], ['lost_reason', 'Lost reason'], ['lost_note', 'Lost note'], ['owner_email', 'Owner']],
+  tasks: [['title', 'Title'], ['status', 'Status'], ['due_date', 'Due date'], ['owner_email', 'Assignee'], ['contact_email', 'Contact email'], ['company', 'Company'], ['notes', 'Notes']],
+  lists: [['name', 'Name'], ['description', 'Description or criteria', 'Description'], ['source', 'Source'], ['owner_email', 'Owner']],
+};
+const HINTS = {
+  companies: 'Companies with the same domain are skipped.',
+  people: 'People with the same email are skipped. Companies that are not here yet are added.',
+  opportunities: 'Import companies and people first, so each opportunity can be linked.',
+  tasks: 'Import people and companies first, so each task can be linked.',
+  lists: 'Lists with the same name are skipped.',
+};
 
 export function openImport(object) {
-  if (!isUsable(object)) return;
+  const columns = COLUMNS[object.imports];
+  if (!columns) return;
   const dialog = $('dialog');
-  const fields = object.fields.filter((field) => !field.readonly);
   const body = el('div', { className: 'import' });
   const problem = el('p', { className: 'problem', role: 'alert' });
   let running = false;
   const file = el('input', { type: 'file', accept: '.csv,.json,text/csv,application/json' });
-  const start = el('div', { className: 'import' },
-    el('p', {}, object.unique ? `Records whose ${fieldOf(object, object.unique).label.toLowerCase()} is already here are skipped.` : 'Every row becomes a new record.'),
-    el('label', { className: 'field' }, el('span', {}, 'CSV or JSON file'), file),
-    button('Download a template', { className: 'text-btn', onclick: () => download(`${object.id}-template.csv`, toCsv([fields.map((field) => field.key)])) }));
-
   file.addEventListener('change', async () => {
     body.replaceChildren();
     problem.textContent = '';
@@ -27,80 +41,56 @@ export function openImport(object) {
     try {
       const parsed = parseFile(file.files[0].name, await file.files[0].text());
       if (parsed.rows.length > LIMIT) throw new Error(`Import up to ${LIMIT} records at a time. This file has ${parsed.rows.length}.`);
-      showMapping(parsed);
+      match(parsed);
     } catch (error) { problem.textContent = error.message; }
   });
 
-  function showMapping({ columns, rows }) {
-    const summary = el('p', { className: 'muted', role: 'status' });
-    const go = button('', { className: 'btn primary' });
-    const selects = fields.map((field) => {
-      const select = el('select', {}, new Option('Leave empty', ''), ...columns.map((column) => new Option(column, column)));
-      select.value = columns.find((column) => [field.key, field.label].includes(column)) ?? columns.find((column) => [plain(field.key), plain(field.label)].includes(plain(column))) ?? '';
-      select.addEventListener('change', check);
-      return [field, select];
+  function match({ columns: found, rows }) {
+    const result = el('div', { className: 'import', role: 'status' });
+    const selects = columns.map(([key, ...names]) => {
+      const select = el('select', {}, new Option('Leave empty', ''), ...found.map((column) => new Option(column, column)));
+      select.value = found.find((column) => [key, ...names].includes(column)) ?? found.find((column) => [key, ...names].map(plain).includes(plain(column))) ?? '';
+      select.addEventListener('change', () => result.replaceChildren());
+      return [key, names[0], select];
     });
-    let ready = [];
-    function check() {
-      const seen = new Set(object.collection.rows.map((row) => String(row[object.unique] ?? '').toLowerCase()).filter(Boolean));
-      const skipped = { incomplete: 0, repeated: 0 };
-      ready = [];
-      for (const row of rows) {
-        const data = { ...object.preset };
-        for (const [field, select] of selects) {
-          const raw = select.value ? row[select.value] : '';
-          const value = String(raw ?? '').trim();
-          if (!value) { if (field.initial && !data[field.key]) data[field.key] = field.initial; continue; }
-          data[field.key] = field.type === 'money' || field.type === 'number' ? Number(value.replace(/[$,]/g, '')) : value;
-        }
-        const invalid = fields.some((field) => (field.required && !data[field.key]) || Number.isNaN(data[field.key]) || (field.max && String(data[field.key] ?? '').length > field.max)
-          || (field.type === 'date' && data[field.key] && !/^\d{4}-\d\d-\d\d$/.test(data[field.key]))
-          || (field.type === 'email' && data[field.key] && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data[field.key]))
-          || (field.type === 'select' && data[field.key] && !optionsOf(field).includes(data[field.key])));
-        const key = object.unique && String(data[object.unique] ?? '').toLowerCase();
-        if (invalid) skipped.incomplete++;
-        else if (key && seen.has(key)) skipped.repeated++;
-        else { if (key) seen.add(key); ready.push(data); }
-      }
-      summary.textContent = [`${countLabel(object, ready.length)} ready to import.`,
-        skipped.repeated && `${plural(skipped.repeated, 'duplicate', 'duplicates')} will be skipped.`,
-        skipped.incomplete && `${plural(skipped.incomplete, 'row has', 'rows have')} a missing or invalid value and will be skipped.`].filter(Boolean).join(' ');
-      go.replaceChildren(`Import ${countLabel(object, ready.length)}`);
-      go.disabled = !ready.length;
-    }
-    go.addEventListener('click', async () => {
-      go.disabled = running = true;
-      file.disabled = true;
-      for (const [, select] of selects) select.disabled = true;
-      let done = 0;
-      const failed = [];
-      for (const data of ready) {
-        try { await object.collection.create(data); done++; } catch (error) {
-          failed.push(error.message);
-          if (!error.status || error.status === 401) break; // Signed out or offline: the rest would fail too.
-        }
-        summary.textContent = `Imported ${done} of ${ready.length}`;
-      }
+    const list = object.imports === 'people' && el('input', { maxLength: 160, placeholder: 'Optional', oninput: () => result.replaceChildren() });
+    const send = (dry_run) => {
+      // Only the matched columns leave the file.
+      const mapping = Object.fromEntries(selects.filter(([, , select]) => select.value).map(([key, , select]) => [key, select.value]));
+      const used = [...new Set(Object.values(mapping))];
+      return api(`/api/import/${object.imports}`, 'POST', { rows: rows.map((row) => Object.fromEntries(used.map((column) => [column, row[column]]))), mapping, dry_run, ...(list?.value.trim() && { list: list.value.trim() }) });
+    };
+    const busy = async (work) => {
+      running = true;
+      problem.textContent = '';
+      for (const node of dialog.querySelectorAll('button, select, input')) node.disabled = true;
+      try { await work(); } catch (error) { problem.textContent = error.message; }
       running = false;
-      dialog.close();
-      const missed = ready.length - done;
-      toast(`Imported ${countLabel(object, done)}.${missed ? ` ${missed} could not be saved: ${failed[0]}` : ''}`, { error: missed > 0 });
-    });
-    check();
-    body.replaceChildren(el('div', { className: 'mapping' }, ...selects.map(([field, select]) => el('label', { className: 'field' }, el('span', {}, field.label + (field.required ? ' (required)' : '')), select))), summary, el('div', { className: 'actions' }, go));
+      for (const node of dialog.querySelectorAll('button, select, input')) node.disabled = false;
+    };
+    const preview = button('Preview import', { className: 'btn', onclick: () => busy(async () => {
+      const report = await send(true);
+      const go = button(report.new ? `Import ${countLabel(object, report.new)}` : 'Add to the list', { className: 'btn primary', onclick: () => busy(async () => {
+        const done = await send(false);
+        refresh('accounts', 'contacts', 'deals', 'tasks', 'lists');
+        dialog.close();
+        toast(`Imported ${countLabel(object, done.created)}`);
+      }) });
+      // People already here can still join the list.
+      const useful = report.new > 0 || (list?.value.trim() && report.skipped > 0);
+      result.replaceChildren(el('dl', { className: 'tally' }, ...[['New', report.new], ['Skipped', report.skipped], ['Invalid', report.invalid]].map(([name, n]) => el('div', {}, el('dt', {}, name), el('dd', {}, String(n))))),
+        ...(report.rows.length ? [el('ul', { className: 'reasons' }, ...report.rows.slice(0, 3).map(({ row, reason }) => el('li', {}, `Row ${row + 1}: ${reason}`)), report.rows.length > 3 && el('li', {}, `${report.rows.length - 3} more in the file below`)),
+          button(`Download ${plural(report.rows.length, 'skipped row', 'skipped rows')} (CSV)`, { className: 'text-btn', onclick: () => download(`${object.imports}-skipped.csv`, toCsv([[...found, 'reason'], ...report.rows.map(({ row, reason }) => [...found.map((column) => rows[row][column]), reason])])) })] : []),
+        useful ? el('div', { className: 'actions' }, go) : el('p', { className: 'muted' }, 'There is nothing new to import.'));
+      result.scrollIntoView({ block: 'nearest' });
+    }) });
+    body.replaceChildren(el('div', { className: 'mapping' }, ...selects.map(([, label, select]) => el('label', { className: 'field' }, el('span', {}, label), select))),
+      ...(list ? [el('label', { className: 'field' }, el('span', {}, 'Add everyone to this list'), list)] : []), el('div', { className: 'actions' }, preview), result);
   }
 
   const hold = (event) => { if (running) event.preventDefault(); };
   dialog.addEventListener('cancel', hold);
   dialog.addEventListener('close', () => dialog.removeEventListener('cancel', hold), { once: true });
-  openDialog(`Import ${object.id === 'rfps' ? 'RFPs' : object.label.toLowerCase()}`, start, problem, body);
-}
-
-export function openDialog(title, ...content) {
-  const dialog = $('dialog');
-  const close = button('', { icon: 'close', className: 'icon-btn', ariaLabel: 'Close', onclick: () => { if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close(); } });
-  dialog.replaceChildren(el('div', { className: 'dialog-head' }, el('h2', { id: 'dialog-title' }, title), close), ...content);
-  dialog.showModal();
-  dialog.querySelector('input, select, textarea')?.focus();
-  return dialog;
+  openDialog(`Import ${nouns(object)}`, el('div', { className: 'import' }, el('p', { className: 'muted' }, HINTS[object.imports]), el('label', { className: 'field' }, el('span', {}, 'CSV or JSON file'), file),
+    button('Download a template', { className: 'text-btn', onclick: () => download(`${object.imports}-template.csv`, toCsv([columns.map(([key]) => key)])) })), body, problem);
 }

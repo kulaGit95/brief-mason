@@ -6,19 +6,29 @@ import { openTraffic } from './analytics.js';
 import { hideDashboard, showDashboard } from './dashboard.js';
 import { dismiss, openDrawer } from './drawer.js';
 import { OBJECTS } from './objects.js';
+import { loadSession } from './store.js';
 import { openPalette } from './palette.js';
 import { hideObject, showObject } from './record-view.js';
 
-const MOVED = { 'crm/sales': 'crm/opportunities', 'settings/integrations': 'settings/platform', 'settings/api-keys': 'settings/platform' }; // Old bookmarks.
+const MOVED = { 'crm/sales': 'crm/dashboard', 'crm/notes': 'crm/dashboard', 'settings/integrations': 'settings/platform', 'settings/api-keys': 'settings/platform' }; // Old bookmarks.
 const LOADERS = { 'crm/dashboard': showDashboard, 'analytics/overview': openTraffic, 'analytics/campaigns': openTraffic, 'analytics/sources': openTraffic };
 const small = matchMedia('(max-width: 47.99rem)');
 const shell = $('workspace');
 let currentApp;
 let currentRoute;
+let currentSub = 'sales'; // CRM Settings keeps the sub-app you came from.
 
 function drawSidebar(appId) {
-  $('nav').ariaLabel = APPS[appId].name;
-  $('nav').replaceChildren(...APPS[appId].groups.map(([group, views]) => el('div', { className: 'nav-group' }, el('h2', {}, group),
+  const app = APPS[appId];
+  $('nav').ariaLabel = app.name;
+  $('sub-apps').hidden = !app.subs;
+  $('sub-apps').replaceChildren(...(app.subs ?? []).map(([id, label, name]) => {
+    const first = app.groups.find(([, , sub]) => sub === id)[1][0][0];
+    const link = el('a', { href: `#${appId}/${first}`, title: label }, icon(name), el('span', {}, label));
+    if (id === currentSub) link.setAttribute('aria-current', 'true');
+    return link;
+  }));
+  $('nav').replaceChildren(...app.groups.filter(([, , sub]) => !sub || sub === currentSub).map(([group, views]) => el('div', { className: 'nav-group' }, el('h2', {}, group),
     ...views.map(([id, label, name]) => {
       const link = el('a', { href: `#${appId}/${id}`, title: label }, icon(name), el('span', {}, label));
       link.dataset.route = `${appId}/${id}`;
@@ -53,7 +63,13 @@ function openRoute() {
   const route = `${appId}/${viewId}`;
   if (route !== currentRoute) {
     dismiss();
-    if (currentApp !== appId) drawSidebar(appId);
+    const sub = app.groups.find(([, list]) => list.some(([id]) => id === viewId))[2] ?? currentSub;
+    if (currentApp !== appId || sub !== currentSub) {
+      const held = $('sub-apps').contains(document.activeElement);
+      currentSub = sub;
+      drawSidebar(appId);
+      if (held) $('sub-apps').querySelector('[aria-current]')?.focus();
+    }
     currentApp = appId;
     currentRoute = route;
     document.title = `${title} | ${app.name} | Brief Mason`;
@@ -125,4 +141,5 @@ for (const id of ['sidebar-search', 'top-search']) $(id).addEventListener('click
 
 addEventListener('hashchange', openRoute);
 updateToggle();
+loadSession();
 openRoute();
