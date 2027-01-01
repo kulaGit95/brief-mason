@@ -13,12 +13,12 @@ const LINKS = {
 };
 export const hasTimeline = (resource) => resource in LINKS;
 
-// Logs one entry for each id in a list, with one query.
+// Logs one entry for each id in a list, with one query. `from` and `to` are stages.
 export function log(env, resource, ids, { type, subject = null, body = null, from = null, to = null }, actor) {
   const [table, links] = LINKS[resource];
-  return env.DB.prepare(`INSERT INTO activities (type, subject, body, old_value, new_value, actor_email, occurred_at, created_at, account_id, contact_id, deal_id)
-    SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, ${links} FROM ${table} r WHERE r.id IN (SELECT value FROM json_each(?8))`)
-    .bind(type, subject, body, from, to, actor, now(), JSON.stringify([ids].flat()));
+  return env.DB.prepare(`INSERT INTO activities (type, subject, body, old_value, new_value, stage_key, stage_role, actor_email, occurred_at, created_at, account_id, contact_id, deal_id)
+    SELECT ?1, ?2, ?3, ?4, ?5, ?9, ?10, ?6, ?7, ?7, ${links} FROM ${table} r WHERE r.id IN (SELECT value FROM json_each(?8))`)
+    .bind(type, subject, body, from?.label ?? null, to?.label ?? null, actor, now(), JSON.stringify([ids].flat()), to?.key ?? null, to?.role ?? null);
 }
 
 const COLUMNS = { accounts: 'account_id', contacts: 'contact_id', deals: 'deal_id', campaigns: 'campaign_id' };
@@ -58,7 +58,7 @@ export async function addActivity(request, env, actor) {
   await env.DB.batch([
     log(env, on, id, { type, subject: subject?.trim() || null, body: body?.trim() || null }, actor),
     env.DB.prepare(`UPDATE ${table} SET updated_at = ?, updated_by = ? WHERE id = ?`).bind(now(), actor, id),
-    ...(type === 'email_sent' && contact ? advance(env, [contact], 'Contacted', actor) : []),
+    ...(type === 'email_sent' && contact ? advance(env, [contact], 'contacted', actor) : []),
   ]);
   return json({ ok: true }, 201);
 }

@@ -3,6 +3,7 @@ import { log, now } from './activities.js';
 import { clean, isEmail, toDomain } from './fields.js';
 import { HttpError, json, readJson } from './http.js';
 import { addMembers, addPeople, advance, listNamed, openDeals, withAccounts } from './people.js';
+import { keysOf, stageWith } from './stages.js';
 
 const ACTOR = 'outreach-api';
 const MAX_ROWS = 500;
@@ -22,7 +23,7 @@ function readPerson(row) {
   if (!row || typeof row !== 'object') fail('must be an object.');
   const email = String(row.email ?? '').trim().toLowerCase();
   if (!isEmail(email)) fail('email is missing or invalid.');
-  const { account_id, owner_email, stage, ...person } = clean('contacts', { source: 'claude_hunt', ...row, email, name: String(row.name ?? '').trim().slice(0, 120) || email });
+  const { account_id, owner_email, ...person } = clean('contacts', { source: 'claude_hunt', ...row, stage: undefined, email, name: String(row.name ?? '').trim().slice(0, 120) || email });
   return { ...person, company: String(row.company ?? '').trim().slice(0, 160), company_domain: toDomain(row.company_domain ?? row.domain) };
 }
 
@@ -114,13 +115,13 @@ async function saveEmails(env, emails) {
       ON CONFLICT (message_id) DO UPDATE SET
         occurred_at = CASE WHEN (SELECT MAX(${get('dated')}) FROM json_each(?1) j WHERE ${get('id')} = excluded.message_id) = 1 AND activities.type <> 'email_received' THEN excluded.occurred_at ELSE activities.occurred_at END,
         type = CASE WHEN ${rank('excluded.type')} > ${rank('activities.type')} THEN excluded.type ELSE activities.type END`).bind(JSON.stringify(entries), ACTOR, time),
-    ...advance(env, withStatus('Sent', 'Replied'), 'Contacted', ACTOR),
-    ...advance(env, replied, 'Lead', ACTOR),
+    ...advance(env, withStatus('Sent', 'Replied'), 'contacted', ACTOR),
+    ...advance(env, replied, 'replied', ACTOR),
   ]);
 }
 
 // POST /api/leads: a brief from the /connect form (functions/api/connect.js). It
-// becomes a person, their company, a note with the text, and a deal in New.
+// becomes a person, their company, a note with the text, and a deal in the first stage.
 export async function receiveBrief(request, env) {
   const actor = 'website-form';
   const body = await readJson(request);
@@ -131,10 +132,10 @@ export async function receiveBrief(request, env) {
   // Taking the new source puts someone from outreach who sends a brief under the
   // cleanup in people.js. Writing again also brings an archived person back.
   await env.DB.batch([
-    env.DB.prepare("UPDATE contacts SET source = 'website_form', stage = COALESCE(stage, 'New'), archived_at = NULL, updated_at = ?, updated_by = ? WHERE id = ?").bind(now(), actor, id),
+    env.DB.prepare(`UPDATE contacts SET source = 'website_form', stage = COALESCE(stage, ${stageWith('entry')}), archived_at = NULL, updated_at = ?, updated_by = ? WHERE id = ?`).bind(now(), actor, id),
     ...openDeals(env, [id], actor, null),
   ]);
-  const deal = await env.DB.prepare("SELECT id FROM sales_deals WHERE contact_id = ? AND archived_at IS NULL AND stage NOT IN ('Closed Won', 'Closed Lost') ORDER BY id DESC LIMIT 1").bind(id).first();
+  const deal = await env.DB.prepare(`SELECT id FROM sales_deals WHERE contact_id = ? AND archived_at IS NULL AND stage IN ${keysOf("kind = 'open'")} ORDER BY id DESC LIMIT 1`).bind(id).first();
   if (note) await log(env, 'deals', deal.id, { type: 'note', subject: 'Brief from the website', body: note }, actor).run();
   return json({ ok: true, contact_id: id, deal_id: deal.id }, 201);
 }

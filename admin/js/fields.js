@@ -3,7 +3,7 @@ import { button, day, el, money, number, when } from './dom.js';
 import { dueLabel, isBlank, labelOf, OBJECTS, optionsOf, PAGES, rowsOf, titleOf, toneOf, valueOf } from './objects.js';
 import { toast } from './ui.js';
 
-export const badge = (value) => el('span', { className: `badge ${toneOf(value)}` }, labelOf(value));
+export const badge = (value, field) => el('span', { className: `badge ${toneOf(value, field)}` }, labelOf(value, field));
 export const avatar = (name) => el('span', { className: 'avatar', ariaHidden: 'true' }, name.trim().split(/\s+/).slice(0, 2).map((word) => word[0]).join('').toUpperCase());
 // Opens the other record. Addresses come from our own ids.
 export const recordChip = (page, id, name) => el('a', { className: 'record-chip', href: `#crm/${page}/${id}` }, name);
@@ -14,7 +14,7 @@ export function cell(field, row, { closed = false, short = false } = {}) {
   const value = valueOf(field, row);
   if (isBlank(value)) return el('span', { className: 'blank', ariaLabel: 'Empty' }, '–');
   switch (field.type) {
-    case 'select': return badge(value);
+    case 'select': return badge(value, field);
     case 'money': return money(Number(value));
     case 'percent': return `${value}%`;
     case 'number': return number(Number(value));
@@ -39,7 +39,7 @@ export function exported(field, row) {
   const value = valueOf(field, row);
   if (isBlank(value)) return '';
   if (Array.isArray(value)) return value.join('; ');
-  return field.type === 'select' ? labelOf(value) : value;
+  return field.type === 'select' ? labelOf(value, field) : value;
 }
 
 // Fills a record picker, and again when its records arrive.
@@ -68,7 +68,7 @@ export function control(field, row, props = {}) {
     fillPicker(input, field, row);
   } else if (field.type === 'select') {
     const options = optionsOf(field);
-    input = el('select', {}, (isBlank(value) || !(field.initial || field.required)) && new Option('None', ''), !isBlank(value) && !options.includes(value) && new Option(labelOf(value), value), ...options.map((option) => new Option(labelOf(option), option)));
+    input = el('select', {}, (isBlank(value) || !(field.initial || field.required)) && new Option('None', ''), !isBlank(value) && !options.includes(value) && new Option(labelOf(value, field), value), ...options.map((option) => new Option(labelOf(option, field), option)));
     Object.assign(input, common);
   } else if (field.type === 'longtext') {
     input = el('textarea', { rows: 3, ...common });

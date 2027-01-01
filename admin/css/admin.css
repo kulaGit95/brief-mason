@@ -179,6 +179,10 @@ tfoot td { padding-block: 0.375rem; color: var(--muted); }
 @media (hover: none) { .calc select { opacity: 1; } }
 .calc strong { color: var(--text); font-variant-numeric: tabular-nums; }
 .badge { display: inline-flex; align-items: center; min-height: 1.5rem; padding: 0 0.625rem; border: 0; border-radius: 0.625rem; background-color: #e6e9f0; color: #0f1726; font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
+/* Stage colors. Names match COLORS in workers/admin-api/src/stages.js. */
+.badge.c-gray { background-color: #e6e9f0; color: #0f1726; } .badge.c-blue { background-color: #dbe7f8; color: #1d4274; } .badge.c-teal { background-color: #d5ecec; color: #14504f; }
+.badge.c-green { background-color: #dcedd9; color: #28502a; } .badge.c-amber { background-color: #f8e8c4; color: #674308; } .badge.c-rose { background-color: #f6e2da; color: #7c412d; }
+.badge.c-violet { background-color: #e7e0f5; color: #4c3580; } .badge.c-terracotta { background-color: var(--terracotta); color: #fff; } .badge.c-slate { background-color: #eceef1; color: var(--slate); }
 .badge.warm { background-color: #f6e2da; color: #7c412d; } .badge.good { background-color: var(--terracotta); color: #fff; } .badge.off { background-color: #eceef1; color: var(--slate); }
 .due { display: inline-flex; align-items: center; gap: 0.5rem; }
 .blank { color: var(--edge); }
@@ -241,7 +245,7 @@ tfoot td { padding-block: 0.375rem; color: var(--muted); }
 #drawer .title:hover { background: var(--hover); }
 .drawer-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.375rem; }
 select.badge { min-height: 1.875rem; padding-right: 1.75rem; border-radius: 0.75rem; cursor: pointer; background-position: right 0.625rem center; background-size: 0.6875rem; background-repeat: no-repeat; }
-select.badge.good { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23FFFFFF' stroke-width='1.75'%3E%3Cpath d='M2 4 6 8 10 4'/%3E%3C/svg%3E"); }
+select.badge.good, select.badge.c-terracotta { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23FFFFFF' stroke-width='1.75'%3E%3Cpath d='M2 4 6 8 10 4'/%3E%3C/svg%3E"); }
 .still { max-width: 16rem; overflow: hidden; }
 .save-state { margin-left: auto; color: var(--muted); font-size: 0.875rem; }
 .drawer-body { flex: 1; display: grid; grid-template-columns: 13.5rem minmax(0, 1fr); min-height: 0; }

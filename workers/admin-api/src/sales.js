@@ -3,11 +3,13 @@ import { log, now } from './activities.js';
 import { HttpError, json, readJson } from './http.js';
 import { addMembers, openDeals } from './people.js';
 import { getRow, insert, readIds } from './resources.js';
+import { loadStages } from './stages.js';
 
 // POST /api/deals/:id/convert
 export async function convert(id, env, actor) {
   const deal = await getRow(env, 'deals', id);
-  if (deal.stage !== 'Closed Won') throw new HttpError(422, 'Move the opportunity to Closed Won first.');
+  const stages = await loadStages(env);
+  if (stages.get(deal.stage)?.kind !== 'won') throw new HttpError(422, `Move the opportunity to ${stages.role('won').label} first.`);
   if (!deal.account_id) throw new HttpError(422, 'Link a company to this opportunity first.');
   if (!deal.converted_at) {
     await env.DB.batch([
@@ -44,18 +46,19 @@ export async function members(kind, id, request, env, actor) {
 }
 
 // POST /api/lists/:id/push-to-pipeline { contact_ids?, create_opportunity? }
-// People enter the pipeline at New. Deals are only opened when asked for.
+// People enter the pipeline at its first stage. Deals are only opened when asked for.
 export async function pushToPipeline(id, request, env, actor) {
   const body = await readJson(request);
   await getRow(env, 'lists', id);
   const chosen = 'contact_ids' in body ? JSON.stringify(readIds(body, 'contact_ids')) : null;
   const { results } = await env.DB.prepare(`SELECT c.id, c.stage FROM list_members m JOIN contacts c ON c.id = m.contact_id
     WHERE m.list_id = ?1 AND c.archived_at IS NULL AND (?2 IS NULL OR c.id IN (SELECT value FROM json_each(?2)))`).bind(id, chosen).all();
+  const entry = (await loadStages(env)).role('entry');
   const fresh = results.filter((row) => !row.stage).map((row) => row.id);
   const done = await env.DB.batch([
     ...(body.create_opportunity === true ? openDeals(env, results.map((row) => row.id), actor, actor) : []),
-    log(env, 'contacts', fresh, { type: 'stage_change', to: 'New' }, actor),
-    env.DB.prepare("UPDATE contacts SET stage = 'New', updated_at = ?, updated_by = ? WHERE id IN (SELECT value FROM json_each(?))").bind(now(), actor, JSON.stringify(fresh)),
+    log(env, 'contacts', fresh, { type: 'stage_change', to: entry }, actor),
+    env.DB.prepare('UPDATE contacts SET stage = ?, updated_at = ?, updated_by = ? WHERE id IN (SELECT value FROM json_each(?))').bind(entry.key, now(), actor, JSON.stringify(fresh)),
   ]);
   return json({ people: results.length, pushed: fresh.length, opportunities: body.create_opportunity === true ? done[0].meta.changes : 0 });
 }

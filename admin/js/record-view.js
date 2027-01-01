@@ -2,7 +2,7 @@
 import { $, button, dayKey, el, money, number, readPref, toDate, writePref } from './dom.js';
 import { avatar, badge, cell, control, exported, recordForm } from './fields.js';
 import { download, toCsv } from './csv.js';
-import { countLabel, fieldOf, isBlank, isUsable, labelOf, needsFollowUp, nouns, OBJECTS, optionsOf, pipelineValue, rowsOf, titleOf, valueOf, weighted } from './objects.js';
+import { countLabel, fieldOf, isBlank, isLost, isUsable, labelOf, needsFollowUp, nouns, OBJECTS, optionsOf, pipelineValue, rowsOf, stageOf, titleOf, valueOf, weighted } from './objects.js';
 import { addTo, assignOwner, moveTo, openDialog, syncOutlook } from './dialogs.js';
 import { openImport } from './import.js';
 import { emptyState, menuItem, openMenu, skeleton, toast } from './ui.js';
@@ -47,7 +47,7 @@ function visibleRows() {
   if (test) rows = rows.filter(test);
   for (const { key, op, value } of view.filters) rows = rows.filter((row) => OPS[op][1](valueOf(fieldOf(object, key), row), value));
   const q = view.q.trim().toLowerCase();
-  if (q) rows = rows.filter((row) => object.fields.some((field) => field.type !== 'datetime' && `${valueOf(field, row) ?? ''} ${field.type === 'select' ? labelOf(row[field.key]) : ''}`.toLowerCase().includes(q)));
+  if (q) rows = rows.filter((row) => object.fields.some((field) => field.type !== 'datetime' && `${valueOf(field, row) ?? ''} ${field.type === 'select' ? labelOf(row[field.key], field) : ''}`.toLowerCase().includes(q)));
   const { key, dir } = view.sort;
   const field = fieldOf(object, key);
   const rank = (value) => (field.type === 'select' ? optionsOf(field).indexOf(value) : value);
@@ -139,25 +139,25 @@ const details = (row, limit) => (object.card ?? object.columns).map((key) => fie
   .map((field) => el('span', { title: field.label }, cell(field, row, { closed: object.closed?.(row), short: true })));
 
 const listView = (rows) => el('ul', { className: 'card list' }, ...rows.slice(0, view.shown).map((row) => {
-  const item = el('li', {}, link(row, titleOf(object, row)), el('div', { className: 'facts' }, ...details(row, 3)), object.stageKey && row[object.stageKey] && badge(row[object.stageKey]));
+  const item = el('li', {}, link(row, titleOf(object, row)), el('div', { className: 'facts' }, ...details(row, 3)), object.stageKey && row[object.stageKey] && badge(row[object.stageKey], fieldOf(object, object.stageKey)));
   item.dataset.id = row.id;
   return item;
 }));
 
 // Stage totals, and what open stages are worth after probability.
-const rollup = (stage, rows) => el('div', { className: 'rollup' }, el('strong', {}, money(pipelineValue(rows))), !stage.startsWith('Closed') && el('span', { className: 'muted' }, `${money(weighted(rows))} weighted`));
+const rollup = (stage, rows) => el('div', { className: 'rollup' }, el('strong', {}, money(pipelineValue(rows))), stageOf(stage)?.kind === 'open' && el('span', { className: 'muted' }, `${money(weighted(rows))} weighted`));
 
 function kanbanView(rows) {
   const stage = fieldOf(object, object.stageKey);
   return el('div', { className: 'board', tabIndex: 0, role: 'region', ariaLabel: `${object.label} by ${stage.label.toLowerCase()}` }, ...optionsOf(stage).map((name) => {
     const mine = rows.filter((row) => row[stage.key] === name);
-    const column = el('section', { className: 'column', ariaLabel: labelOf(name) }, el('header', {}, el('div', {}, badge(name), el('span', { className: 'muted' }, number(mine.length))), object.money && rollup(name, mine)),
+    const column = el('section', { className: 'column', ariaLabel: labelOf(name, stage) }, el('header', {}, el('div', {}, badge(name, stage), el('span', { className: 'muted' }, number(mine.length))), object.money && rollup(name, mine)),
       ...mine.slice(0, view.shown).map((row) => {
         const card = el('article', { className: `card record-card${object.money && needsFollowUp(row) ? ' flagged' : ''}`, draggable: !row.archived_at }, link(row, titleOf(object, row)), el('div', { className: 'facts' }, ...details(row, 3)));
         card.dataset.id = row.id;
         card.addEventListener('dragstart', (event) => { event.dataTransfer.setData('text/plain', String(row.id)); event.dataTransfer.effectAllowed = 'move'; });
         return card;
-      }), !showingArchive() && button('New', { icon: 'plus', className: 'text-plain', ariaLabel: `New ${object.one} in ${labelOf(name)}`, onclick: () => openCreate(object, { [stage.key]: name }) }));
+      }), !showingArchive() && button('New', { icon: 'plus', className: 'text-plain', ariaLabel: `New ${object.one} in ${labelOf(name, stage)}`, onclick: () => openCreate(object, { [stage.key]: name }) }));
     column.addEventListener('dragover', (event) => { event.preventDefault(); column.classList.add('over'); });
     column.addEventListener('dragleave', (event) => { if (!column.contains(event.relatedTarget)) column.classList.remove('over'); });
     column.addEventListener('drop', (event) => {
@@ -199,8 +199,8 @@ function calendarView(rows) {
 export function openCreate(target, preset = {}) {
   if (!isUsable(target)) return;
   // A deal created as lost still needs its reason.
-  const lost = preset.stage === 'Closed Lost' ? ['lost_reason', 'lost_note'] : [];
-  const fields = [...target.create, ...lost].map((key) => fieldOf(target, key)).map((field) => (target.id === 'opportunities' && field.key === 'stage' && !lost.length ? { ...field, options: field.options.filter((name) => name !== 'Closed Lost') } : field));
+  const lost = target.id === 'opportunities' && isLost(preset) ? ['lost_reason', 'lost_note'] : [];
+  const fields = [...target.create, ...lost].map((key) => fieldOf(target, key)).map((field) => (target.id === 'opportunities' && field.key === 'stage' && !lost.length ? { ...field, options: field.options.filter((key) => stageOf(key).kind !== 'lost') } : field));
   const form = recordForm(target, fields, { ...target.preset, ...preset }, async (data) => {
     const row = await target.collection.create(data);
     $('dialog').close();
@@ -346,7 +346,7 @@ function draw() {
   const usable = isUsable(object);
   $('create-btn').disabled = !usable;
   $('create-btn').title = usable ? '' : `${object.label} are not stored yet`;
-  const chips = view.filters.map((filter) => button(`${fieldOf(object, filter.key).label} ${OPS[filter.op][0]}${filter.value ? ` ${labelOf(filter.value)}` : ''}`, { icon: 'close', className: 'pill chip', ariaLabel: `Remove filter: ${fieldOf(object, filter.key).label} ${OPS[filter.op][0]} ${filter.value}`, onclick: () => removeFilter(filter) }));
+  const chips = view.filters.map((filter) => button(`${fieldOf(object, filter.key).label} ${OPS[filter.op][0]}${filter.value ? ` ${labelOf(filter.value, fieldOf(object, filter.key))}` : ''}`, { icon: 'close', className: 'pill chip', ariaLabel: `Remove filter: ${fieldOf(object, filter.key).label} ${OPS[filter.op][0]} ${filter.value}`, onclick: () => removeFilter(filter) }));
   const focused = [...$('view-pills').children].indexOf(document.activeElement);
   $('view-pills').replaceChildren(...pillsOf(object).map(([label], i) => pill(label, view.pill === i, () => { view.pill = i; view.shown = CHUNK; draw(); })), ...chips);
   if (focused >= 0) $('view-pills').children[focused]?.focus();

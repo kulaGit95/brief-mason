@@ -2,9 +2,9 @@
 import { $, button, day, el, icon, when } from './dom.js';
 import { api } from './api.js';
 import { addTo, cloneCampaign, convertDeal, moveTo, openDialog, pushToPipeline } from './dialogs.js';
-import { avatar, control, liveField } from './fields.js';
+import { avatar, badge, control, liveField } from './fields.js';
 import { isFavorite, toggleFavorite } from './favorites.js';
-import { fieldOf, funnel, isBlank, OBJECTS, rowsOf, titleOf, toneOf } from './objects.js';
+import { fieldOf, funnel, isBlank, isWon, OBJECTS, rowsOf, titleOf, toneOf } from './objects.js';
 import { focusRecord, kpiStrip, openCreate } from './record-view.js';
 import { collections, refresh } from './store.js';
 import { emptyState, menuItem, openMenu, skeleton, toast } from './ui.js';
@@ -51,7 +51,7 @@ function homeTab(object, row) {
   const groups = GROUPS.map((name) => [name, rest.filter((field) => field.group === name && !(field.readonly && isBlank(row[field.key])))]).filter(([, fields]) => fields.length);
   const links = el('div', { id: 'drawer-links' }, ...linksOf(object, row));
   return [object.id === 'campaigns' && el('dl', { className: 'kpis steps-strip' }, ...kpiStrip(funnel(row))),
-    object.id === 'opportunities' && row.stage === 'Closed Won' && !row.converted_at && button('Convert to client', { className: 'btn primary', icon: 'handshake', onclick: () => convertDeal(rowOf()) }),
+    object.id === 'opportunities' && isWon(row) && !row.converted_at && button('Convert to client', { className: 'btn primary', icon: 'handshake', onclick: () => convertDeal(rowOf()) }),
     links, ...groups.map(([name, fields]) => el('details', { open: true }, el('summary', {}, name, icon('chevron')), ...fields.map((field) => {
       const item = liveField(field, row, save);
       open.fields.push(item);
@@ -77,7 +77,7 @@ function linksOf(object, row) {
 }
 
 const EVENTS = { created: 'Record added', updated: 'Details edited', archived: 'Archived', restored: 'Restored', deal_created: 'Opportunity created', converted: 'Converted to client', note: 'Note', call: 'Call', email_draft: 'Email drafted', email_scheduled: 'Email scheduled', email_sent: 'Email sent', email_bounced: 'Email bounced', email_received: 'Reply received' };
-export const describe = (item) => (item.type === 'stage_change' ? (item.old_value ? `Moved from ${item.old_value} to ${item.new_value}` : `Entered the pipeline at ${item.new_value}`) : EVENTS[item.type] ?? item.type);
+export const describe = (item) => (item.type === 'stage_change' ? (!item.new_value ? `Left the pipeline from ${item.old_value}` : item.old_value ? `Moved from ${item.old_value} to ${item.new_value}` : `Entered the pipeline at ${item.new_value}`) : EVENTS[item.type] ?? item.type);
 const byline = (item) => el('small', {}, `${when(item.occurred_at)}, ${item.actor_email}`);
 
 const noTimeline = () => emptyState('Nothing to show yet', 'This arrives with the RFPs module.');
@@ -161,7 +161,7 @@ function peopleTab(object, row) {
     drawActions();
     return [el('label', { className: 'check' }, all, el('span', {}, `Select all ${rows.length}`)), actions, el('ul', { className: 'members' }, ...boxes.map(([person, box]) => {
       box.ariaLabel = `Select ${person.name}`;
-      return el('li', {}, box, el('div', {}, el('a', { className: 'record-link', href: `#crm/people/${person.id}` }, person.name), el('small', {}, [person.job_title, person.company, person.email].filter(Boolean).join(', '))), person.stage && el('span', { className: `badge ${toneOf(person.stage)}` }, person.stage));
+      return el('li', {}, box, el('div', {}, el('a', { className: 'record-link', href: `#crm/people/${person.id}` }, person.name), el('small', {}, [person.job_title, person.company, person.email].filter(Boolean).join(', '))), person.stage && badge(person.stage, fieldOf(OBJECTS.people, 'stage')));
     }))];
   });
 }
@@ -264,10 +264,10 @@ function build() {
   if (object.stageKey) {
     const field = fieldOf(object, object.stageKey);
     stage = control(field, row, { ariaLabel: field.label });
-    const paint = (value) => { stage.value = value ?? ''; stage.className = `badge ${toneOf(value)}`; };
+    const paint = (value) => { stage.value = value ?? ''; stage.className = `badge ${toneOf(value, field)}`; };
     paint(row[field.key]);
     stage.addEventListener('change', async () => {
-      // A cancelled "Closed Lost" puts the old stage back.
+      // Cancelling a lost deal puts the old stage back.
       if (stage.value) await moveTo(object, rowOf(), stage.value, save); else await save({ [field.key]: null }, field.label.toLowerCase());
       const next = rowOf();
       if (next) paint(next[field.key]);

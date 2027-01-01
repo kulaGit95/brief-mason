@@ -1,18 +1,27 @@
 // What each CRM object is made of. Tables, boards, the drawer, forms, import and
 // export are all drawn from these definitions.
 import { dayKey, plural, number, money, toDate } from './dom.js';
-import { collections, session } from './store.js';
+import { collections, session, stages } from './store.js';
 
-export const STAGES = ['New', 'Contacted', 'Lead', 'Prospect', 'Closed Won', 'Closed Lost'];
+// Ask what a stage means, never what it is called: its label can be edited.
+export const stageOf = (key) => stages.find((stage) => stage.key === key);
+export const stageFor = (role) => stages.find((stage) => stage.role === role);
+export const isWon = (row) => stageOf(row.stage)?.kind === 'won';
+export const isLost = (row) => stageOf(row.stage)?.kind === 'lost';
 export const LOST_REASONS = ['Price', 'No budget', 'Bad timing', 'Chose a competitor', 'Not a fit', 'No response', 'Other'];
 const RFP_STAGES = ['Review', 'In-Progress', 'On Hold', 'Submitted', 'Disqualified', 'Won', 'Lost'];
 const LABELS = { prospect: 'Prospect', customer: 'Customer', partner: 'Partner', claude_hunt: 'Claude Hunt', outlook_import: 'Outlook Import', website_form: 'Website form', website_connect: 'Website /connect', referral: 'Referral', manual: 'Manual' };
-export const labelOf = (value) => LABELS[value] ?? value;
+export const labelOf = (value, item) => (item?.stages ? stageOf(value)?.label : LABELS[value]) ?? value;
 
-const TONES = { 'Closed Won': 'good', customer: 'good', Done: 'good', Completed: 'good', Active: 'good', Won: 'good', Lead: 'warm', Prospect: 'warm', 'In progress': 'warm', Submitted: 'warm', 'In-Progress': 'warm', 'Closed Lost': 'off', Lost: 'off', Paused: 'off', Draft: 'off', 'On Hold': 'off', Disqualified: 'off' };
-export const toneOf = (value) => TONES[value] ?? 'plain';
+const TONES = { customer: 'good', Done: 'good', Completed: 'good', Active: 'good', Won: 'good', 'In progress': 'warm', Submitted: 'warm', 'In-Progress': 'warm', Lost: 'off', Paused: 'off', Draft: 'off', 'On Hold': 'off', Disqualified: 'off' };
+export const toneOf = (value, item) => (item?.stages ? `c-${stageOf(value)?.color ?? 'gray'}` : TONES[value] ?? 'plain');
 
 const field = (key, label, type, group, more) => ({ key, label, type, group, ...more });
+// Read when needed, because stages arrive after this file has run.
+const stageField = (test, more) => Object.defineProperties(field('stage', 'Stage', 'select', 'General', { stages: true }), {
+  options: { enumerable: true, get: () => stages.filter((stage) => !stage.archived_at && test(stage)).map((stage) => stage.key) },
+  ...more,
+});
 const at = (key, label) => field(key, label, 'datetime', 'System', { readonly: true });
 const OWNER = field('owner_email', 'Owner', 'email', 'Work', { owner: true });
 const SYSTEM = [field('created_by', 'Created by', 'text', 'System', { readonly: true }), at('created_at', 'Created'), at('updated_at', 'Last updated'), field('updated_by', 'Updated by', 'text', 'System', { readonly: true })];
@@ -30,15 +39,15 @@ export const dueLabel = (value) => {
   return days < 0 ? 'Overdue' : days === 0 ? 'Due today' : `Due in ${days}d`;
 };
 const within = (days) => (row) => Boolean(row.due_date) && daysTo(row.due_date) <= days;
-export const isOpenDeal = (row) => !row.stage.startsWith('Closed');
+export const isOpenDeal = (row) => !isWon(row) && !isLost(row);
 // The one rule for follow-ups. The API clears the date when a deal closes.
 export const needsFollowUp = (row) => Boolean(row.next_follow_up_date) && row.next_follow_up_date <= dayKey(new Date());
 export const isOverdue = (task) => task.status !== 'Done' && Boolean(task.due_date) && task.due_date < dayKey(new Date());
 const isOpenRfp = (row) => ['Review', 'In-Progress', 'On Hold'].includes(row.stage);
 export const mine = (row) => Boolean(session.email) && row.owner_email === session.email;
-const winRate = (rows, key, won, lost) => {
-  const wins = rows.filter((row) => row[key] === won).length;
-  const closed = wins + rows.filter((row) => row[key] === lost).length;
+const winRate = (rows, won, lost) => {
+  const wins = rows.filter(won).length;
+  const closed = wins + rows.filter(lost).length;
   return closed ? `${Math.round((wins / closed) * 100)}%` : 'None closed';
 };
 
@@ -65,7 +74,7 @@ const list = [
     ...base, id: 'people', label: 'People', one: 'person', icon: 'people', collection: collections.contacts, titleKey: 'name', stageKey: 'stage', unique: 'email', email: true, timeline: true, bulk: ['owner', 'list'], imports: 'people',
     fields: [
       field('name', 'Name', 'text', 'General', { required: true, max: 120, avatar: true }), field('email', 'Email', 'email', 'General', { max: 200, pill: true }), field('phones', 'Phones', 'text', 'General', { max: 200 }),
-      field('stage', 'Stage', 'select', 'General', { options: STAGES.slice(0, 4) }), COMPANY, field('job_title', 'Job title', 'text', 'Work', { max: 160 }), OWNER, LINKEDIN,
+      stageField((stage) => stage.kind === 'open'), COMPANY, field('job_title', 'Job title', 'text', 'Work', { max: 160 }), OWNER, LINKEDIN,
       field('source', 'Source', 'select', 'System', { options: ['claude_hunt', 'outlook_import', 'website_form', 'referral', 'manual'], initial: 'manual' }),
       ...['source', 'medium', 'campaign', 'content'].map((name) => field(`utm_${name}`, `UTM ${name}`, 'text', 'System', { max: 200, readonly: true })), ...SYSTEM,
     ],
@@ -77,19 +86,19 @@ const list = [
     ...base, id: 'opportunities', label: 'Opportunities', one: 'opportunity', icon: 'target', collection: collections.deals, titleKey: 'title', stageKey: 'stage', dateKey: 'next_follow_up_date', layout: 'kanban', email: true, timeline: true, imports: 'opportunities',
     sort: { key: 'next_follow_up_date', dir: 'asc' }, money: true,
     fields: [
-      field('title', 'Title', 'text', 'General', { required: true, max: 200 }), field('stage', 'Stage', 'select', 'General', { options: STAGES, initial: 'New' }), field('value', 'Est. value', 'money', 'General'),
+      field('title', 'Title', 'text', 'General', { required: true, max: 200 }), stageField(() => true, { initial: { enumerable: true, get: () => stageFor('entry')?.key } }), field('value', 'Est. value', 'money', 'General'),
       field('probability', 'Probability', 'percent', 'General'), COMPANY, field('contact_id', 'Primary contact', 'ref', 'Work', { to: 'people', as: 'contact' }),
       field('next_follow_up_date', 'Next follow-up', 'date', 'Work', { due: true }), OWNER,
       field('lead_source', 'Lead source', 'select', 'System', { options: ['claude_hunt', 'website_connect', 'referral', 'outlook_import', 'manual'], initial: 'manual' }),
-      field('lost_reason', 'Lost reason', 'select', 'Work', { options: LOST_REASONS, only: (row) => row.stage === 'Closed Lost', required: true }), field('lost_note', 'Lost note', 'longtext', 'Work', { max: 4000, only: (row) => row.stage === 'Closed Lost' }),
+      field('lost_reason', 'Lost reason', 'select', 'Work', { options: LOST_REASONS, only: isLost, required: true }), field('lost_note', 'Lost note', 'longtext', 'Work', { max: 4000, only: isLost }),
       at('closed_at', 'Closed'), at('converted_at', 'Converted to client'), ...SYSTEM,
     ],
     columns: ['title', 'stage', 'value', 'probability', 'account_id', 'contact_id', 'next_follow_up_date', 'lead_source', 'owner_email'], card: ['value', 'probability', 'lead_source', 'owner_email', 'next_follow_up_date', 'account_id', 'contact_id'],
     rail: ['value', 'probability', 'next_follow_up_date', 'account_id', 'contact_id', 'owner_email'], create: ['title', 'stage', 'account_id', 'contact_id', 'value', 'probability', 'next_follow_up_date', 'lead_source', 'owner_email'],
-    pills: [['All', null], ['All open', isOpenDeal], ['Needs follow-up', needsFollowUp], ['My deals', mine], ['Won', (row) => row.stage === 'Closed Won'], ['Lost', (row) => row.stage === 'Closed Lost']],
+    pills: [['All', null], ['All open', isOpenDeal], ['Needs follow-up', needsFollowUp], ['My deals', mine], ['Won', isWon], ['Lost', isLost]],
     kpis: (rows) => {
       const open = rows.filter(isOpenDeal);
-      return [['Open pipeline', money(pipelineValue(open))], ['Weighted pipeline', money(weighted(open))], ['Needs follow-up', count(rows, needsFollowUp)], ['Win rate', winRate(rows, 'stage', 'Closed Won', 'Closed Lost')]];
+      return [['Open pipeline', money(pipelineValue(open))], ['Weighted pipeline', money(weighted(open))], ['Needs follow-up', count(rows, needsFollowUp)], ['Win rate', winRate(rows, isWon, isLost)]];
     },
   },
   {
@@ -105,7 +114,7 @@ const list = [
     columns: ['name', 'agency', 'stage', 'due_date', 'value', 'owner_email'], rail: ['agency', 'solicitation', 'due_date', 'value', 'owner_email'], create: ['name', 'agency', 'solicitation', 'stage', 'due_date', 'value', 'owner_email'],
     closed: (row) => !isOpenRfp(row),
     pills: [['All', null], ['All open', isOpenRfp], ['Due in 7 days', (row) => isOpenRfp(row) && within(7)(row)], ['Submitted', (row) => row.stage === 'Submitted']],
-    kpis: (rows) => [['Open', count(rows, isOpenRfp)], ['Open value', money(sum(rows.filter(isOpenRfp), 'value'))], ['Due in 7 days', count(rows, (row) => isOpenRfp(row) && within(7)(row))], ['Win rate', winRate(rows, 'stage', 'Won', 'Lost')]],
+    kpis: (rows) => [['Open', count(rows, isOpenRfp)], ['Open value', money(sum(rows.filter(isOpenRfp), 'value'))], ['Due in 7 days', count(rows, (row) => isOpenRfp(row) && within(7)(row))], ['Win rate', winRate(rows, (row) => row.stage === 'Won', (row) => row.stage === 'Lost')]],
   },
   {
     ...base, id: 'tasks', label: 'Tasks', one: 'task', icon: 'check', collection: collections.tasks, titleKey: 'title', stageKey: 'status', dateKey: 'due_date', layout: 'kanban', sort: { key: 'due_date', dir: 'asc' }, tabs: ['Home'], imports: 'tasks',
@@ -132,7 +141,7 @@ const list = [
       field('name', 'Campaign name', 'text', 'General', { required: true, max: 160 }), field('list_id', 'Target list', 'ref', 'General', { to: 'lists', as: 'list' }), field('channel', 'Channel', 'select', 'General', { options: ['Cold Email', 'LinkedIn', 'Teaming Outreach'], initial: 'Cold Email' }),
       field('utm_campaign', 'UTM tag', 'text', 'General', { max: 200 }), field('status', 'Status', 'select', 'Work', { options: ['Draft', 'Active', 'Paused', 'Completed'], initial: 'Draft' }), OWNER,
       field('start_date', 'Starts', 'date', 'Work'), field('end_date', 'Ends', 'date', 'Work'), field('criteria', 'Criteria', 'longtext', 'Work', { max: 4000 }), field('message_subject', 'Message subject', 'text', 'Work', { max: 300 }), field('message_body', 'Message', 'longtext', 'Work', { max: 20000 }),
-      readonly('total', 'Contacts'), readonly('sent', 'Sent'), readonly('replied', 'Replied'), readonly('leads', 'Moved to Lead'), readonly('converted', 'Opportunities'), ...SYSTEM,
+      readonly('total', 'Contacts'), readonly('sent', 'Sent'), readonly('replied', 'Replied'), readonly('leads', 'Moved on after replying'), readonly('converted', 'Opportunities'), ...SYSTEM,
     ],
     columns: ['name', 'status', 'channel', 'list_id', 'utm_campaign', 'total', 'sent', 'replied', 'start_date', 'end_date', 'owner_email'], card: ['channel', 'list_id', 'start_date', 'owner_email'],
     rail: ['channel', 'list_id', 'utm_campaign', 'start_date', 'end_date', 'owner_email'], create: ['name', 'list_id', 'channel', 'utm_campaign', 'status', 'start_date', 'end_date', 'message_subject', 'message_body', 'criteria'],
@@ -141,7 +150,7 @@ const list = [
   },
 ];
 // Each step of a campaign, from the timeline of the people in it.
-export const funnel = (row) => [['Total contacts', number(row.total)], ['Sent', number(row.sent)], ['Replied', number(row.replied)], ['Moved to Lead', number(row.leads)], ['Converted to opportunity', number(row.converted)]];
+export const funnel = (row) => [['Total contacts', number(row.total)], ['Sent', number(row.sent)], ['Replied', number(row.replied)], [`Moved to ${stageFor('replied')?.label ?? 'replied'}`, number(row.leads)], ['Converted to opportunity', number(row.converted)]];
 
 export const OBJECTS = Object.fromEntries(list.map((object) => [object.id, object]));
 // Where the API's names lead in the app.

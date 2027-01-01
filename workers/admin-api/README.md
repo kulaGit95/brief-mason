@@ -53,6 +53,14 @@ After later changes, run the `deploy` command again, with `d1 migrations apply` 
 
 `0002_sales.sql` copies `leads` and `outreach_log` into the new tables. The new Worker needs those tables, and a lead saved by the old Worker after the copy is left behind. So apply the migration and deploy straight after it. The old tables stay in place, so the previous version still runs if you roll back.
 
+### Editable stages
+
+`0003_stages.sql` moves pipeline stages into a table. The previous Worker cannot run after it, so back up first, then apply and deploy together. Rolling back means restoring the backup.
+
+```sh
+npx wrangler d1 export DB --remote --output /path/outside/repo/backup.sql -c workers/admin-api/wrangler.jsonc
+```
+
 ## API
 
 Access means a signed-in admin. Every change is stamped with that admin's email from the Access token. Emails sent in a request body are ignored.
@@ -64,15 +72,19 @@ Access means a signed-in admin. Every change is stamped with that admin's email 
 | `GET`, `POST /api/{resource}` | Access | `accounts`, `contacts`, `deals`, `tasks`, `lists` or `campaigns`. `limit` (up to 500), `offset`, `archived` = 0, 1 or all. |
 | `GET`, `PATCH`, `DELETE /api/{resource}/:id` | Access | `DELETE` archives. `PATCH {"archived": false}` restores. |
 | `DELETE /api/contacts/:id?permanent=true` | Access | Erases a person. See Automatic cleanup. |
+| `GET`, `POST /api/stages` | Access | Pipeline stages in order, with counts. `archived=1` adds archived ones. New stages are open: `{label, color, probability, position}` |
+| `PATCH /api/stages/:key` | Access | `label`, `color` or `probability`. The key never changes. |
+| `PUT /api/stages/order` | Access | `{keys}`, with every stage in use |
+| `POST /api/stages/:key/archive`, `/restore` | Access | Archiving takes `move_to` if the stage is in use, and `role_to` if automation relies on it |
 | `POST /api/{resource}/bulk` | Access | `{ids, owner_email}` |
-| `POST /api/deals/:id/convert` | Access | The deal must be Closed Won and have a company |
+| `POST /api/deals/:id/convert` | Access | The deal must be in the won stage and have a company |
 | `GET`, `POST`, `DELETE /api/lists/:id/members` | Access | `contact_ids` or `account_ids`. Campaigns have the same route. |
 | `POST /api/lists/:id/push-to-pipeline` | Access | `contact_ids`, `create_opportunity` |
 | `POST /api/campaigns/:id/clone` | Access | Makes a draft |
 | `GET`, `POST /api/activities` | Access | The timeline of one record, or of everything |
 | `POST /api/import/:object` | Access | `companies`, `people`, `opportunities`, `tasks` or `lists`. Up to 1000 rows. A preview unless `dry_run` is `false`. Existing records are skipped. |
 | `POST /api/integrations/outlook/sync` | Access | Returns 409 until Outlook is connected |
-| `POST /api/leads` | API key | The website form. Saves a contact, a note and a deal in New. |
+| `POST /api/leads` | API key | The website form. Saves a contact, a note and a deal in the first stage. |
 | `POST /api/outreach/sync` | API key | See below |
 
 ### Outreach sync
@@ -87,17 +99,17 @@ curl https://admin.briefmason.com/api/outreach/sync \
 - In `updates`, `email`, `subject` and `sent_status` (Draft, Scheduled, Sent, Bounced, Replied) are required. Times need a time zone. `replied_at` is optional. Each `wave` is a campaign.
 - Up to 500 of each per call. If one is invalid, none are saved.
 - Existing records only have their blanks filled in.
-- Sent moves a person and their open deals to Contacted, and Replied moves them to Lead. Nothing moves backwards.
+- Sent moves a person and their open deals to the stage with the `contacted` role, and Replied to the one with `replied` (Contacted and Lead, unless you change them). Nothing moves backwards.
 
 ## Automatic cleanup
 
 Every day at 20:30 UTC the Worker erases people when all of these are true:
 
 - the source is Website form
-- they have no Closed Won deal, and their company is not a customer
+- they have no won deal, whatever that stage is called, and their company is not a customer
 - nothing about them, their deals or their timeline has changed for `retentionMonths` (`src/data/connect.mjs`, now 6), counting a month as 30 days
 
-Erasing removes the person, their timeline, their tasks and any deal that was not won. This backs the promise on `/privacy`. **Mark clients' deals as Closed Won**, or they go too. Archiving does not count as deleting.
+Erasing removes the person, their timeline, their tasks and any deal that was not won. This backs the promise on `/privacy`. **Move clients' deals to the won stage**, or they go too. Archiving does not count as deleting.
 
 The number erased is in the Worker's logs. If someone asks you to delete their brief, use **Erase personal data** in their record's menu, and remove it from the `INTAKE` KV namespace as well.
 
