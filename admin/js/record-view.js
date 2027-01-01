@@ -1,6 +1,6 @@
 // The standard page for every CRM object: header, saved filters, KPI strip, surface.
 import { $, button, dayKey, el, money, number, readPref, toDate, writePref } from './dom.js';
-import { avatar, badge, cell, control, exported, recordForm } from './fields.js';
+import { avatar, badge, cell, control, exported, recordForm, stopBadge } from './fields.js';
 import { download, toCsv } from './csv.js';
 import { countLabel, fieldOf, isBlank, isLost, isUsable, labelOf, needsFollowUp, nouns, OBJECTS, optionsOf, pipelineValue, rowsOf, stageOf, titleOf, valueOf, weighted } from './objects.js';
 import { addTo, assignOwner, moveTo, openDialog, syncOutlook } from './dialogs.js';
@@ -107,7 +107,7 @@ function tableView(rows) {
     return th;
   });
   const body = rows.slice(0, view.shown).map((row) => {
-    const tr = el('tr', {}, ...columns.map((field, i) => el('td', { className: numeric(field) }, i === 0 ? el('div', { className: 'titled' }, field.avatar && avatar(titleOf(object, row)), link(row, titleOf(object, row))) : el('div', { className: 'clip' }, cell(field, row, { closed: object.closed?.(row), short: true })))));
+    const tr = el('tr', {}, ...columns.map((field, i) => el('td', { className: numeric(field) }, i === 0 ? el('div', { className: 'titled' }, field.avatar && avatar(titleOf(object, row)), link(row, titleOf(object, row)), stopBadge(row)) : el('div', { className: 'clip' }, cell(field, row, { closed: object.closed?.(row), short: true })))));
     if (object.collection.live) tr.prepend(el('td', { className: 'pick' }, pickBox(row)));
     tr.dataset.id = row.id;
     return tr;
@@ -139,7 +139,7 @@ const details = (row, limit) => (object.card ?? object.columns).map((key) => fie
   .map((field) => el('span', { title: field.label }, cell(field, row, { closed: object.closed?.(row), short: true })));
 
 const listView = (rows) => el('ul', { className: 'card list' }, ...rows.slice(0, view.shown).map((row) => {
-  const item = el('li', {}, link(row, titleOf(object, row)), el('div', { className: 'facts' }, ...details(row, 3)), object.stageKey && row[object.stageKey] && badge(row[object.stageKey], fieldOf(object, object.stageKey)));
+  const item = el('li', {}, link(row, titleOf(object, row)), stopBadge(row), el('div', { className: 'facts' }, ...details(row, 3)), object.stageKey && row[object.stageKey] && badge(row[object.stageKey], fieldOf(object, object.stageKey)));
   item.dataset.id = row.id;
   return item;
 }));
@@ -153,7 +153,7 @@ function kanbanView(rows) {
     const mine = rows.filter((row) => row[stage.key] === name);
     const column = el('section', { className: 'column', ariaLabel: labelOf(name, stage) }, el('header', {}, el('div', {}, badge(name, stage), el('span', { className: 'muted' }, number(mine.length))), object.money && rollup(name, mine)),
       ...mine.slice(0, view.shown).map((row) => {
-        const card = el('article', { className: `card record-card${object.money && needsFollowUp(row) ? ' flagged' : ''}`, draggable: !row.archived_at }, link(row, titleOf(object, row)), el('div', { className: 'facts' }, ...details(row, 3)));
+        const card = el('article', { className: `card record-card${object.money && needsFollowUp(row) ? ' flagged' : ''}`, draggable: !row.archived_at }, link(row, titleOf(object, row)), el('div', { className: 'facts' }, stopBadge(row), ...details(row, 3)));
         card.dataset.id = row.id;
         card.addEventListener('dragstart', (event) => { event.dataTransfer.setData('text/plain', String(row.id)); event.dataTransfer.effectAllowed = 'move'; });
         return card;
@@ -213,7 +213,9 @@ const AUDIT = ['created_by', 'created_at', 'owner_email'];
 // What is on screen, plus the audit columns. `only` limits it to ticked rows.
 export function exportView(only) {
   const rows = visibleRows().filter((row) => !(only instanceof Set) || only.has(row.id));
-  const columns = [...columnsOf().filter((field) => !AUDIT.includes(field.key)).map((field) => [field.label, (row) => exported(field, row)]), ...AUDIT.map((key) => [key, (row) => row[key]])];
+  const columns = [...columnsOf().filter((field) => !AUDIT.includes(field.key)).map((field) => [field.label, (row) => exported(field, row)]), ...AUDIT.map((key) => [key, (row) => row[key]]),
+    // Always there, so a file used outside the CRM still says who not to email.
+    ...(['people', 'opportunities'].includes(object.id) ? [['Do not contact', (row) => (row.do_not_contact ? 'Yes' : '')]] : [])];
   download(`${object.id}-${dayKey(new Date())}.csv`, toCsv([columns.map(([label]) => label), ...rows.map((row) => columns.map(([, read]) => read(row)))]));
   toast(`Exported ${countLabel(object, rows.length)}`);
 }

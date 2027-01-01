@@ -7,6 +7,7 @@ import { HttpError, json, readJson } from './http.js';
 import { addMembers, addPeople, listNamed } from './people.js';
 import { settle } from './resources.js';
 import { byLabel, choicesFor } from './options.js';
+import { marked } from './suppression.js';
 
 const OBJECTS = { companies: 'accounts', people: 'contacts', opportunities: 'deals', accounts: 'accounts', contacts: 'contacts', deals: 'deals', tasks: 'tasks', lists: 'lists' };
 const TABLES = { accounts: 'accounts', deals: 'sales_deals', tasks: 'tasks', lists: 'lists' };
@@ -50,6 +51,10 @@ export async function importRows(name, request, env, actor) {
       return null;
     }
   });
+
+  // Anything about someone marked Do not contact stays out, even if they were erased.
+  const stop = await marked(env, items.map((item) => lower(item?.email ?? item?.contact_email)));
+  items.forEach((item, i) => { if (item && stop.has(lower(item.email ?? item.contact_email))) reject(i, 'skipped', 'Do not contact'); });
 
   // 2. Find related records. People may name a new company; opportunities and tasks may not.
   const open = () => items.flatMap((item, i) => (item && report[i].status === 'new' ? [[item, i]] : []));

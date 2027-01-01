@@ -4,6 +4,7 @@ import { HttpError, json, readJson } from './http.js';
 import { addMembers, openDeals } from './people.js';
 import { getRow, insert, readIds } from './resources.js';
 import { loadStages } from './stages.js';
+import { countMarked, markOf } from './suppression.js';
 
 // POST /api/deals/:id/convert
 export async function convert(id, env, actor) {
@@ -26,7 +27,7 @@ export async function convert(id, env, actor) {
 export async function members(kind, id, request, env, actor) {
   const record = await getRow(env, `${kind}s`, id);
   if (request.method === 'GET') {
-    const { results } = await env.DB.prepare(`SELECT c.id, c.name, c.email, c.stage, c.job_title, a.name AS company FROM ${kind}_members m
+    const { results } = await env.DB.prepare(`SELECT c.id, c.name, c.email, c.stage, c.job_title, a.name AS company, ${markOf('c.email')} AS do_not_contact FROM ${kind}_members m
       JOIN contacts c ON c.id = m.contact_id LEFT JOIN accounts a ON a.id = c.account_id WHERE m.${kind}_id = ? AND c.archived_at IS NULL ORDER BY c.name COLLATE NOCASE`).bind(id).all();
     return json({ members: results });
   }
@@ -42,7 +43,7 @@ export async function members(kind, id, request, env, actor) {
     ids = results.map((row) => row.id);
   } else ids = readIds(body, 'contact_ids');
   const { meta } = await addMembers(env, kind, id, ids, actor).run();
-  return json({ added: meta.changes, found: ids.length });
+  return json({ added: meta.changes, found: ids.length, blocked: await countMarked(env, ids) });
 }
 
 // POST /api/lists/:id/push-to-pipeline { contact_ids?, create_opportunity? }
@@ -51,8 +52,9 @@ export async function pushToPipeline(id, request, env, actor) {
   const body = await readJson(request);
   await getRow(env, 'lists', id);
   const chosen = 'contact_ids' in body ? JSON.stringify(readIds(body, 'contact_ids')) : null;
-  const { results } = await env.DB.prepare(`SELECT c.id, c.stage FROM list_members m JOIN contacts c ON c.id = m.contact_id
+  const { results: everyone } = await env.DB.prepare(`SELECT c.id, c.stage, ${markOf('c.email')} AS mark FROM list_members m JOIN contacts c ON c.id = m.contact_id
     WHERE m.list_id = ?1 AND c.archived_at IS NULL AND (?2 IS NULL OR c.id IN (SELECT value FROM json_each(?2)))`).bind(id, chosen).all();
+  const results = everyone.filter((row) => !row.mark);
   const entry = (await loadStages(env)).role('entry');
   const fresh = results.filter((row) => !row.stage).map((row) => row.id);
   const done = await env.DB.batch([
@@ -60,7 +62,7 @@ export async function pushToPipeline(id, request, env, actor) {
     log(env, 'contacts', fresh, { type: 'stage_change', to: entry }, actor),
     env.DB.prepare('UPDATE contacts SET stage = ?, updated_at = ?, updated_by = ? WHERE id IN (SELECT value FROM json_each(?))').bind(entry.key, now(), actor, JSON.stringify(fresh)),
   ]);
-  return json({ people: results.length, pushed: fresh.length, opportunities: body.create_opportunity === true ? done[0].meta.changes : 0 });
+  return json({ people: results.length, blocked: everyone.length - results.length, pushed: fresh.length, opportunities: body.create_opportunity === true ? done[0].meta.changes : 0 });
 }
 
 // POST /api/campaigns/:id/clone. Copies the setup, not the people or the results.

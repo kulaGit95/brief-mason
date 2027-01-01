@@ -6,6 +6,7 @@ import { HttpError, json, readJson } from './http.js';
 import { addMembers, addPeople, advance, listNamed, openDeals, withAccounts } from './people.js';
 import { loadOptions } from './options.js';
 import { keysOf, stageWith } from './stages.js';
+import { mark, marked } from './suppression.js';
 
 const ACTOR = 'outreach-api';
 const MAX_ROWS = 500;
@@ -53,7 +54,8 @@ function readUpdate(row, options) {
 
 // POST /api/outreach/sync. Takes { contacts, companies, list } from hunting and
 // { updates } about emails, together or apart. A bare array counts as contacts.
-// Everything is checked before anything is saved.
+// Everything is checked before anything is saved. Anyone marked Do not contact
+// comes back in `blocked`, and is never created, filled in or added to a list.
 export async function syncOutreach(request, env) {
   const body = await readJson(request);
   const { contacts = [], companies = [], updates = [], list } = Array.isArray(body) ? { contacts: body } : body;
@@ -79,15 +81,23 @@ export async function syncOutreach(request, env) {
       FROM json_each(?1) j WHERE (accounts.domain = j.value ->> 'domain' OR (j.value ->> 'domain' IS NULL AND accounts.name = j.value ->> 'name' COLLATE NOCASE))
         AND ((accounts.linkedin IS NULL AND j.value ->> 'linkedin' IS NOT NULL) OR (accounts.address IS NULL AND j.value ->> 'address' IS NOT NULL))`).bind(JSON.stringify(firms), ACTOR, now()).run();
   }
-  const people = [...new Map([...emails.map((item) => item.person), ...found].map((person) => [person.email, person])).values()];
+  const everyone = [...new Map([...emails.map((item) => item.person), ...found].map((person) => [person.email, person])).values()];
+  const stop = await marked(env, everyone.map((person) => person.email));
+  const people = everyone.filter((person) => !stop.has(person.email));
   const { created, ids } = people.length ? await addPeople(env, people, ACTOR, { fillBlanks: true }) : { created: [], ids: new Map() };
   let listId = null;
   if (list) {
     listId = await listNamed(env, list.trim(), 'claude_hunt', ACTOR);
     await addMembers(env, 'list', listId, people.map((person) => ids.get(person.email)), ACTOR).run();
   }
-  if (emails.length) await saveEmails(env, emails.map((item) => ({ ...item, contact: ids.get(item.person.email) })));
-  return json({ synced: updates.length || people.length, leadsCreated: created.length, contactsCreated: created.length, list_id: listId });
+  // Emails already sent to someone who is still in the CRM stay part of the record.
+  if (stop.size) {
+    const { results } = await env.DB.prepare('SELECT id, email FROM contacts WHERE email IN (SELECT value FROM json_each(?))').bind(JSON.stringify([...stop])).all();
+    for (const row of results) ids.set(row.email.toLowerCase(), row.id);
+  }
+  const logged = emails.map((item) => ({ ...item, contact: ids.get(item.person.email) })).filter((item) => item.contact);
+  if (logged.length) await saveEmails(env, logged);
+  return json({ blocked: [...stop], synced: updates.length ? logged.length : people.length, leadsCreated: created.length, contactsCreated: created.length, list_id: listId });
 }
 
 // Each wave is a campaign, so its funnel fills itself in.
@@ -109,7 +119,13 @@ async function saveEmails(env, emails) {
   const get = (key) => `j.value ->> '${key}'`;
   const withStatus = (...wanted) => emails.filter((item) => wanted.includes(item.status)).map((item) => item.contact);
   const replied = [...new Set([...withStatus('Replied'), ...emails.filter((item) => item.replied).map((item) => item.contact)])];
+  // Only a bounce that is news. Sending the same one again must not undo a mark
+  // someone has since removed.
+  const bounces = entries.filter((entry) => entry.type === 'email_bounced');
+  const { results: seen } = bounces.length ? await env.DB.prepare("SELECT message_id FROM activities WHERE type = 'email_bounced' AND message_id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(bounces.map((entry) => entry.id))).all() : { results: [] };
+  const bounced = bounces.filter((entry) => !seen.some((row) => row.message_id === entry.id)).map((entry) => entry.contact);
   await env.DB.batch([
+    mark(env, bounced, 'bounced', ACTOR),
     env.DB.prepare(`INSERT INTO campaign_members (campaign_id, contact_id, created_by, created_at) SELECT DISTINCT ${get('campaign')}, ${get('contact')}, ?2, ?3 FROM json_each(?1) j
       WHERE ${get('campaign')} IS NOT NULL ON CONFLICT DO NOTHING`).bind(JSON.stringify(entries), ACTOR, time),
     env.DB.prepare(`INSERT INTO activities (type, subject, direction, message_id, account_id, contact_id, campaign_id, actor_email, occurred_at, created_at)

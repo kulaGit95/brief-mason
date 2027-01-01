@@ -1,13 +1,12 @@
 // Outlook sync. STUB: everything below the connection works on Graph's message
 // shape, but no admin can connect a mailbox yet, so the endpoint stops there.
-import { now } from './activities.js';
+import { now, snippetOf } from './activities.js';
 import { HttpError, json } from './http.js';
 import { advance } from './people.js';
 
 const GRAPH = 'https://graph.microsoft.com/v1.0';
 const FOLDERS = ['inbox', 'sentitems'];
-const FIELDS = 'id,conversationId,subject,body,bodyPreview,from,toRecipients,ccRecipients,sentDateTime,receivedDateTime,webLink,isDraft';
-const MAX_BODY = 50_000;
+const FIELDS = 'id,conversationId,subject,bodyPreview,from,toRecipients,ccRecipients,sentDateTime,receivedDateTime,webLink,isDraft';
 
 // To finish this, return { token } for the admin from the encrypted refresh token
 // that the OAuth flow in CRM Settings will save.
@@ -18,7 +17,7 @@ async function* changes(token, folder, deltaLink) {
   let next = deltaLink ?? `${GRAPH}/me/mailFolders/${folder}/messages/delta?$select=${FIELDS}`;
   while (next) {
     const response = await fetch(next, {
-      headers: { authorization: `Bearer ${token}`, prefer: 'outlook.body-content-type="text", IdType="ImmutableId", odata.maxpagesize=50' },
+      headers: { authorization: `Bearer ${token}`, prefer: 'IdType="ImmutableId", odata.maxpagesize=50' },
       signal: AbortSignal.timeout(20_000),
     });
     const page = await response.json().catch(() => ({}));
@@ -29,18 +28,17 @@ async function* changes(token, folder, deltaLink) {
 }
 
 const address = (recipient) => recipient?.emailAddress?.address?.toLowerCase();
-// Keeps the text and where to find the original. Attachments are never read.
+// Keeps a snippet and where to find the original. Graph is never asked for the
+// full message or its attachments.
 function toEntry(message, folder) {
   const sent = folder === 'sentitems';
-  const text = message.body?.contentType === 'html' ? message.bodyPreview : message.body?.content;
   return {
     id: message.id,
     conversation: message.conversationId ?? null,
     type: sent ? 'email_sent' : 'email_received',
     direction: sent ? 'outbound' : 'inbound',
     subject: (message.subject ?? '').slice(0, 500),
-    body: (text ?? '').trim().slice(0, MAX_BODY),
-    snippet: (message.bodyPreview ?? '').slice(0, 255),
+    snippet: snippetOf(message.bodyPreview),
     link: message.webLink ?? null,
     at: new Date(message.sentDateTime ?? message.receivedDateTime).toISOString(),
     with: sent ? [...(message.toRecipients ?? []), ...(message.ccRecipients ?? [])].map(address).filter(Boolean) : [address(message.from)].filter(Boolean),
@@ -66,9 +64,9 @@ export async function storeMessages(env, messages, folder, actor) {
   if (!matched.length) return 0;
   const get = (key) => `j.value ->> '${key}'`;
   await env.DB.batch([
-    env.DB.prepare(`INSERT INTO activities (type, subject, body, snippet, direction, conversation_id, message_id, web_link, account_id, contact_id, actor_email, occurred_at, created_at)
-      SELECT ${['type', 'subject', 'body', 'snippet', 'direction', 'conversation', 'id', 'link', 'account', 'contact'].map(get).join(', ')}, ?2, ${get('at')}, ?3 FROM json_each(?1) j WHERE true
-      ON CONFLICT (message_id) DO UPDATE SET subject = excluded.subject, body = excluded.body, snippet = excluded.snippet, web_link = excluded.web_link,
+    env.DB.prepare(`INSERT INTO activities (type, subject, snippet, direction, conversation_id, message_id, web_link, account_id, contact_id, actor_email, occurred_at, created_at)
+      SELECT ${['type', 'subject', 'snippet', 'direction', 'conversation', 'id', 'link', 'account', 'contact'].map(get).join(', ')}, ?2, ${get('at')}, ?3 FROM json_each(?1) j WHERE true
+      ON CONFLICT (message_id) DO UPDATE SET subject = excluded.subject, snippet = excluded.snippet, web_link = excluded.web_link,
         conversation_id = excluded.conversation_id, account_id = COALESCE(activities.account_id, excluded.account_id), contact_id = COALESCE(activities.contact_id, excluded.contact_id)`)
       .bind(JSON.stringify(matched), actor, now()),
     ...advance(env, matched.map((entry) => entry.contact).filter(Boolean), folder === 'inbox' ? 'replied' : 'contacted', actor),

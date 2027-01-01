@@ -1,8 +1,8 @@
 // The record drawer. It opens from the address (#crm/people/12), so links and Back work.
 import { $, button, day, el, icon, when } from './dom.js';
 import { api } from './api.js';
-import { addTo, cloneCampaign, convertDeal, moveTo, openDialog, pushToPipeline } from './dialogs.js';
-import { avatar, badge, control, liveField } from './fields.js';
+import { addTo, cloneCampaign, convertDeal, logAnswer, moveTo, openDialog, pushToPipeline, setDoNotContact } from './dialogs.js';
+import { avatar, badge, control, liveField, stopBadge, stopText } from './fields.js';
 import { isFavorite, toggleFavorite } from './favorites.js';
 import { fieldOf, funnel, isBlank, isWon, OBJECTS, rowsOf, titleOf, toneOf } from './objects.js';
 import { focusRecord, kpiStrip, openCreate } from './record-view.js';
@@ -83,7 +83,7 @@ const byline = (item) => el('small', {}, `${when(item.occurred_at)}, ${item.acto
 const noTimeline = () => emptyState('Nothing to show yet', 'This arrives with the RFPs module.');
 function timelineTab(object) {
   if (!object.timeline) return noTimeline();
-  return whenLoaded('activities', loadActivities, (rows) => (rows.length ? el('ol', { className: 'timeline' }, ...rows.map((item) => el('li', {}, el('strong', {}, describe(item)), !['created', 'deal_created'].includes(item.type) && item.subject && el('p', {}, item.subject), item.type !== 'email_received' && item.body && el('p', { className: 'quote' }, item.body), item.type === 'email_received' && item.snippet && el('p', { className: 'quote' }, item.snippet), byline(item)))) : emptyState('Nothing has happened yet')));
+  return whenLoaded('activities', loadActivities, (rows) => (rows.length ? el('ol', { className: 'timeline' }, ...rows.map((item) => el('li', {}, el('strong', {}, describe(item)), !['created', 'deal_created'].includes(item.type) && item.subject && el('p', {}, item.subject), (item.snippet || item.body) && el('p', { className: 'quote' }, item.snippet || item.body), byline(item)))) : emptyState('Nothing has happened yet')));
 }
 
 function tasksTab(object, row) {
@@ -121,15 +121,19 @@ function notesTab(object, row) {
 }
 
 const toSettings = { label: 'Open CRM settings', run: () => { location.hash = '#crm/settings'; } };
-function emailsTab(object) {
+// An email's own page. Nobody can log one that is not https.
+const mailLink = (url) => /^https:\/\//i.test(url ?? '') && el('a', { className: 'outside-link', href: url, target: '_blank', rel: 'noopener noreferrer' }, /^https:\/\/outlook\./i.test(url) ? 'Open in Outlook' : 'Open email');
+const personOf = (object, row) => (object.id === 'people' ? row.id : object.id === 'opportunities' && row.contact_id);
+const answer = async (object, row, type) => { if (await logAnswer(object, row, type)) loadActivities(); };
+function emailsTab(object, row) {
   if (!object.timeline) return noTimeline();
   return whenLoaded('activities', loadActivities, (rows) => {
     const emails = rows.filter((item) => item.type.startsWith('email'));
-    if (!emails.length) return emptyState('No emails yet', 'Outlook is not connected, so only outreach synced to the CRM and emails you log appear here.', toSettings);
+    const actions = personOf(object, row) && el('div', { className: 'member-actions' }, button('Log a reply', { onclick: () => answer(object, rowOf(), 'email_received') }), button('Log a bounce', { onclick: () => answer(object, rowOf(), 'email_bounced') }));
+    if (!emails.length) return [actions, emptyState('No emails yet', 'Outlook is not connected, so only outreach synced to the CRM and emails you log appear here.', toSettings)];
     // Messages in one Outlook conversation stay together, newest conversation first.
-    return el('div', {}, ...Map.groupBy(emails, (item) => item.conversation_id ?? item.id).values().map((thread) => el('article', { className: 'note' }, el('strong', {}, thread[0].subject || 'No subject'),
-      ...thread.map((item) => el('div', { className: 'message' }, el('span', { className: `badge ${item.type === 'email_received' ? 'warm' : 'plain'}` }, EVENTS[item.type]), item.body && el('p', {}, item.body), byline(item),
-        /^https:\/\/outlook\.(office|office365|live)\.com\//.test(item.web_link ?? '') && el('a', { className: 'outside-link', href: item.web_link, target: '_blank', rel: 'noopener noreferrer' }, 'Open in Outlook'))))));
+    return [actions, el('div', {}, ...Map.groupBy(emails, (item) => item.conversation_id ?? item.id).values().map((thread) => el('article', { className: 'note' }, thread[0].subject && el('strong', {}, thread[0].subject),
+      ...thread.map((item) => el('div', { className: 'message' }, el('span', { className: `badge ${item.type === 'email_received' ? 'warm' : 'plain'}` }, EVENTS[item.type]), (item.snippet || item.body) && el('p', {}, item.snippet || item.body), byline(item), mailLink(item.web_link))))))];
   });
 }
 
@@ -161,7 +165,7 @@ function peopleTab(object, row) {
     drawActions();
     return [el('label', { className: 'check' }, all, el('span', {}, `Select all ${rows.length}`)), actions, el('ul', { className: 'members' }, ...boxes.map(([person, box]) => {
       box.ariaLabel = `Select ${person.name}`;
-      return el('li', {}, box, el('div', {}, el('a', { className: 'record-link', href: `#crm/people/${person.id}` }, person.name), el('small', {}, [person.job_title, person.company, person.email].filter(Boolean).join(', '))), person.stage && badge(person.stage, fieldOf(OBJECTS.people, 'stage')));
+      return el('li', {}, box, el('div', {}, el('a', { className: 'record-link', href: `#crm/people/${person.id}` }, person.name), el('small', {}, [person.job_title, person.company, person.email].filter(Boolean).join(', '))), stopBadge(person), person.stage && badge(person.stage, fieldOf(OBJECTS.people, 'stage')));
     }))];
   });
 }
@@ -195,10 +199,14 @@ function composeEmail(object, row) {
   const message = control({ key: 'body', type: 'longtext', max: 20000 }, {}, { rows: 8 });
   const log = el('input', { type: 'checkbox', checked: true });
   const form = el('form', { method: 'dialog' }, ...[['To', to], ['Subject', subject], ['Message', message]].map(([label, input]) => el('label', { className: 'field' }, el('span', {}, label), input)),
-    el('label', { className: 'check' }, log, el('span', {}, 'Log as sent on the timeline')), el('p', { className: 'muted' }, 'Opens a draft in Outlook on the web. You send it from there.'),
+    el('label', { className: 'check' }, log, el('span', {}, 'Log as sent on the timeline')), el('p', { className: 'muted' }, 'Opens a draft in Outlook on the web. You send it from there. The timeline keeps the subject and first 255 characters.'),
     el('div', { className: 'actions' }, button('Cancel', { onclick: () => $('dialog').close() }), button('Open in Outlook', { className: 'btn primary', type: 'submit' })));
+  const problem = el('p', { className: 'problem', role: 'alert' });
+  form.querySelector('.actions').before(problem);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    const stopped = collections.contacts.rows.find((person) => person.do_not_contact && person.email?.toLowerCase() === to.value.trim().toLowerCase());
+    if (stopped) { problem.textContent = `${stopped.name} is marked Do not contact. ${stopText(stopped)}`; return; }
     const query = Object.entries({ to: to.value.trim(), subject: subject.value, body: message.value }).map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('&');
     window.open(`https://outlook.office.com/mail/deeplink/compose?${query}`, '_blank', 'noopener');
     $('dialog').close();
@@ -221,6 +229,7 @@ function recordMenu(closeMenu) {
   const archived = Boolean(row.archived_at);
   return [
     object.id === 'campaigns' && menuItem('Duplicate campaign', () => { closeMenu(); cloneCampaign(row); }, { icon: 'copy' }),
+    object.id === 'people' && menuItem(row.do_not_contact ? 'Allow contact again' : 'Mark Do not contact', () => { closeMenu(); setDoNotContact(rowOf(), !row.do_not_contact).then((saved) => saved && loadActivities()); }, { icon: 'mail', disabled: !row.email }),
     menuItem(archived ? 'Restore' : 'Archive', async () => {
       closeMenu();
       close();
@@ -278,6 +287,19 @@ function build() {
   const archived = el('span', { className: 'badge off', hidden: !row.archived_at }, 'Archived');
   open.fields.push({ rail: true, flush() {}, sync: (next) => { ownerText.textContent = next.owner_email || 'No owner'; archived.hidden = !next.archived_at; } });
 
+  // The mark can change while the record is open.
+  const marks = el('span', {});
+  const send = object.email && object.collection.live && button('Send Email', { className: 'btn primary', icon: 'mail', onclick: () => composeEmail(object, rowOf()) });
+  const why = el('p', { className: 'muted' });
+  const drawMark = (next) => {
+    marks.replaceChildren(...[stopBadge(next)].filter(Boolean));
+    marks.hidden = why.hidden = !next.do_not_contact;
+    why.textContent = next.do_not_contact ? `${stopText(next)} To email them, choose Allow contact again on the person first.` : '';
+    if (send) send.disabled = Boolean(next.do_not_contact);
+  };
+  drawMark(row);
+  open.fields.push({ rail: true, flush() {}, sync: drawMark });
+
   const rail = object.rail.map((key) => liveField(fieldOf(object, key), row, save));
   for (const item of rail) open.fields.push({ ...item, rail: true });
 
@@ -302,10 +324,10 @@ function build() {
   const menu = button('', { icon: 'more', className: 'icon-btn', ariaLabel: 'Record actions', onclick: (event) => openMenu(event.currentTarget, 'Record actions', recordMenu) });
   drawer.replaceChildren(
     el('header', {}, el('div', { className: 'drawer-top' }, titleField.avatar && avatar(titleOf(object, row)), title, menu, button('', { icon: 'close', className: 'icon-btn', ariaLabel: 'Close record', onclick: close })),
-      el('div', { className: 'drawer-meta' }, stage, el('span', { className: 'pill still' }, icon('user'), ownerText), archived, el('span', { className: 'save-state', role: 'status' }))),
+      el('div', { className: 'drawer-meta' }, stage, el('span', { className: 'pill still' }, icon('user'), ownerText), marks, archived, el('span', { className: 'save-state', role: 'status' }))),
     el('div', { className: 'drawer-body' }, el('div', { className: 'rail' }, ...rail.map((item) => item.node)),
       el('div', { className: 'activity' }, tabs, el('div', { id: 'drawer-panel', role: 'tabpanel', tabIndex: 0 }))),
-    el('footer', {}, star, object.email && object.collection.live && button('Send Email', { className: 'btn primary', icon: 'mail', onclick: () => composeEmail(object, rowOf()) })));
+    el('footer', {}, star, why, send));
   drawTab();
 }
 
