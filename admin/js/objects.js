@@ -1,151 +1,159 @@
 // What each CRM object is made of. Tables, boards, the drawer, forms, import and
-// export are all drawn from these definitions, so a later module mostly edits this file.
-import { plural, number, money, toDate } from './dom.js';
-import { collections } from './store.js';
+// export are all drawn from these definitions.
+import { dayKey, plural, number, money, toDate } from './dom.js';
+import { collections, session } from './store.js';
 
-// The statuses the leads table accepts (migrations/0001_init.sql).
-export const LEAD_STAGES = ['New', 'Contacted', 'Replied', 'Proposal', 'Won', 'Lost'];
+export const STAGES = ['New', 'Contacted', 'Lead', 'Prospect', 'Closed Won', 'Closed Lost'];
+export const LOST_REASONS = ['Price', 'No budget', 'Bad timing', 'Chose a competitor', 'Not a fit', 'No response', 'Other'];
 const RFP_STAGES = ['Review', 'In-Progress', 'On Hold', 'Submitted', 'Disqualified', 'Won', 'Lost'];
+const LABELS = { prospect: 'Prospect', customer: 'Customer', partner: 'Partner', claude_hunt: 'Claude Hunt', outlook_import: 'Outlook Import', website_form: 'Website form', website_connect: 'Website /connect', referral: 'Referral', manual: 'Manual' };
+export const labelOf = (value) => LABELS[value] ?? value;
 
-const TONES = { Won: 'good', Customer: 'good', Done: 'good', Completed: 'good', Active: 'good', Replied: 'warm', Proposal: 'warm', Submitted: 'warm', 'In-Progress': 'warm', 'On Hold': 'off', Paused: 'off', Lost: 'off', Disqualified: 'off', Draft: 'off', Bounced: 'off' };
+const TONES = { 'Closed Won': 'good', customer: 'good', Done: 'good', Completed: 'good', Active: 'good', Won: 'good', Lead: 'warm', Prospect: 'warm', 'In progress': 'warm', Submitted: 'warm', 'In-Progress': 'warm', 'Closed Lost': 'off', Lost: 'off', Paused: 'off', Draft: 'off', 'On Hold': 'off', Disqualified: 'off' };
 export const toneOf = (value) => TONES[value] ?? 'plain';
 
-const at = (key, label) => ({ key, label, type: 'datetime', readonly: true, group: 'System' });
-const SYSTEM = [at('created_at', 'Added'), at('updated_at', 'Last updated')];
-const owner = { key: 'owner_email', label: 'Owner', type: 'email', group: 'Work' };
+const field = (key, label, type, group, more) => ({ key, label, type, group, ...more });
+const at = (key, label) => field(key, label, 'datetime', 'System', { readonly: true });
+const OWNER = field('owner_email', 'Owner', 'email', 'Work', { owner: true });
+const SYSTEM = [field('created_by', 'Created by', 'text', 'System', { readonly: true }), at('created_at', 'Created'), at('updated_at', 'Last updated'), field('updated_by', 'Updated by', 'text', 'System', { readonly: true })];
+const COMPANY = field('account_id', 'Company', 'ref', 'Work', { to: 'companies', as: 'company' });
+const LINKEDIN = field('linkedin', 'LinkedIn', 'link', 'Social', { max: 300 });
+const readonly = (key, label, type = 'number') => field(key, label, type, 'Work', { readonly: true });
 
-const LEAD_FIELDS = [
-  { key: 'name', label: 'Name', type: 'text', required: true, max: 120, group: 'General' },
-  { key: 'company', label: 'Company', type: 'text', max: 160, group: 'General' },
-  { key: 'email', label: 'Email', type: 'email', max: 200, group: 'General' },
-  { key: 'status', label: 'Stage', type: 'select', options: LEAD_STAGES, group: 'Work' },
-  { key: 'source', label: 'Source', type: 'text', max: 80, initial: 'manual', group: 'Work' },
-  { key: 'notes', label: 'Notes', type: 'longtext', max: 20000, group: 'General' },
-  { key: 'subject', label: 'Latest email', type: 'text', readonly: true, group: 'Work' },
-  { key: 'sent_status', label: 'Email status', type: 'select', options: ['Draft', 'Scheduled', 'Sent', 'Bounced', 'Replied'], readonly: true, group: 'Work' },
-  { key: 'wave', label: 'Wave', type: 'select', options: () => collections.leads.waves, readonly: true, group: 'Work' },
-  { ...at('scheduled_at', 'Email scheduled'), group: 'Work' },
-  { ...at('replied_at', 'Replied'), group: 'Work' },
-  { key: 'utm_source', label: 'UTM source', type: 'text', max: 200, group: 'Work' },
-  { key: 'utm_medium', label: 'UTM medium', type: 'text', max: 200, group: 'Work' },
-  { key: 'utm_campaign', label: 'UTM campaign', type: 'text', max: 200, group: 'Work' },
-  { key: 'utm_content', label: 'UTM content', type: 'text', max: 200, group: 'Work' },
-  ...SYSTEM,
-];
-
-const count = (rows, key, ...values) => rows.filter((row) => values.includes(row[key])).length;
 const sum = (rows, key) => rows.reduce((total, row) => total + (Number(row[key]) || 0), 0);
+const count = (rows, test) => number(rows.filter(test).length);
+export const weighted = (rows) => rows.reduce((total, row) => total + (Number(row.value) || 0) * (row.probability / 100), 0);
+export const pipelineValue = (rows) => sum(rows, 'value');
 const daysTo = (value) => Math.round((toDate(value) - new Date().setHours(0, 0, 0, 0)) / 864e5);
 export const dueLabel = (value) => {
   const days = daysTo(value);
   return days < 0 ? 'Overdue' : days === 0 ? 'Due today' : `Due in ${days}d`;
 };
-const dueSoon = (row) => row.due_date && daysTo(row.due_date) <= 7;
-const isOpenLead = (row) => !['Won', 'Lost'].includes(row.status);
+const within = (days) => (row) => Boolean(row.due_date) && daysTo(row.due_date) <= days;
+export const isOpenDeal = (row) => !row.stage.startsWith('Closed');
+// The one rule for follow-ups. The API clears the date when a deal closes.
+export const needsFollowUp = (row) => Boolean(row.next_follow_up_date) && row.next_follow_up_date <= dayKey(new Date());
+export const isOverdue = (task) => task.status !== 'Done' && Boolean(task.due_date) && task.due_date < dayKey(new Date());
 const isOpenRfp = (row) => ['Review', 'In-Progress', 'On Hold'].includes(row.stage);
-export const winRate = (rows, key) => {
-  const won = count(rows, key, 'Won');
-  const closed = won + count(rows, key, 'Lost');
-  return closed ? `${Math.round((won / closed) * 100)}%` : 'None closed';
+export const mine = (row) => Boolean(session.email) && row.owner_email === session.email;
+const winRate = (rows, key, won, lost) => {
+  const wins = rows.filter((row) => row[key] === won).length;
+  const closed = wins + rows.filter((row) => row[key] === lost).length;
+  return closed ? `${Math.round((wins / closed) * 100)}%` : 'None closed';
 };
-const waitingTasks = (row) => row.status !== 'Done';
 
-const lead = { collection: collections.leads, fields: LEAD_FIELDS, unique: 'email', create: ['name', 'company', 'email', 'source', 'notes'], sort: { key: 'created_at', dir: 'desc' }, dateKey: 'created_at', stageKey: 'status' };
+const RECORD_TABS = ['Home', 'Timeline', 'Tasks', 'Notes', 'Files', 'Emails', 'Calendar'];
+const base = { layout: 'table', sort: { key: 'created_at', dir: 'desc' }, dateKey: 'created_at', stageKey: null, tabs: RECORD_TABS, calc: {}, bulk: ['owner'] };
+const ACCOUNT_FIELDS = [
+  field('name', 'Name', 'text', 'General', { required: true, max: 160, avatar: true }),
+  field('domain', 'Domain', 'domain', 'General', { max: 253 }),
+  field('account_type', 'Account type', 'select', 'Work', { options: ['prospect', 'customer', 'partner'], initial: 'prospect' }),
+  field('address', 'Address', 'text', 'General', { max: 400 }), { ...OWNER, label: 'Account owner' }, LINKEDIN, readonly('opportunities', 'Opportunities'), ...SYSTEM,
+];
+const accounts = {
+  ...base, collection: collections.accounts, fields: ACCOUNT_FIELDS, titleKey: 'name', stageKey: 'account_type', unique: 'domain', email: true, timeline: true,
+  rail: ['domain', 'address', 'owner_email'], create: ['name', 'domain', 'account_type', 'address', 'linkedin', 'owner_email'], calc: { name: 'count', linkedin: 'empty', address: 'filled' },
+};
 
 const list = [
   {
-    ...lead, id: 'companies', label: 'Companies', one: 'company', icon: 'building', collection: collections.companies, unique: 'domain', stageKey: 'account_type', titleKey: 'name',
+    ...accounts, id: 'companies', label: 'Companies', one: 'company', icon: 'building', bulk: ['owner', 'list'], imports: 'companies',
+    columns: ['name', 'domain', 'account_type', 'created_by', 'owner_email', 'created_at', 'linkedin', 'address', 'opportunities'],
+    pills: [['All', null], ['Prospects', (row) => row.account_type === 'prospect'], ['Customers', (row) => row.account_type === 'customer'], ['Partners', (row) => row.account_type === 'partner'], ['My companies', mine], ['No owner', (row) => !row.owner_email]],
+  },
+  {
+    ...base, id: 'people', label: 'People', one: 'person', icon: 'people', collection: collections.contacts, titleKey: 'name', stageKey: 'stage', unique: 'email', email: true, timeline: true, bulk: ['owner', 'list'], imports: 'people',
     fields: [
-      { key: 'name', label: 'Name', type: 'text', required: true, group: 'General' },
-      { key: 'domain', label: 'Domain', type: 'text', group: 'General' },
-      { key: 'account_type', label: 'Type', type: 'select', options: ['Prospect', 'Customer', 'Partner'], initial: 'Prospect', group: 'Work' },
-      { key: 'industry', label: 'Industry', type: 'text', group: 'Work' }, owner,
-      { key: 'linkedin', label: 'LinkedIn', type: 'text', group: 'Social' }, ...SYSTEM,
+      field('name', 'Name', 'text', 'General', { required: true, max: 120, avatar: true }), field('email', 'Email', 'email', 'General', { max: 200, pill: true }), field('phones', 'Phones', 'text', 'General', { max: 200 }),
+      field('stage', 'Stage', 'select', 'General', { options: STAGES.slice(0, 4) }), COMPANY, field('job_title', 'Job title', 'text', 'Work', { max: 160 }), OWNER, LINKEDIN,
+      field('source', 'Source', 'select', 'System', { options: ['claude_hunt', 'outlook_import', 'website_form', 'referral', 'manual'], initial: 'manual' }),
+      ...['source', 'medium', 'campaign', 'content'].map((name) => field(`utm_${name}`, `UTM ${name}`, 'text', 'System', { max: 200, readonly: true })), ...SYSTEM,
     ],
-    columns: ['name', 'domain', 'account_type', 'industry', 'owner_email', 'created_at'], rail: ['domain', 'industry', 'owner_email'], create: ['name', 'domain', 'account_type', 'industry', 'owner_email'],
-    pills: [['All', null], ['Prospects', (row) => row.account_type === 'Prospect'], ['Customers', (row) => row.account_type === 'Customer'], ['No owner', (row) => !row.owner_email]],
+    columns: ['name', 'email', 'created_by', 'account_id', 'phones', 'created_at', 'job_title', 'linkedin', 'source'], rail: ['email', 'phones', 'account_id', 'job_title', 'owner_email'],
+    create: ['name', 'email', 'account_id', 'phones', 'job_title', 'linkedin', 'source', 'owner_email'], calc: { name: 'count', email: 'unique', phones: 'empty' },
+    pills: [['All', null], ['My people', mine], ['From the website', (row) => row.source === 'website_form'], ['From Claude Hunt', (row) => row.source === 'claude_hunt'], ['In the pipeline', (row) => Boolean(row.stage)], ['No email', (row) => !row.email]],
   },
   {
-    ...lead, id: 'people', label: 'People', one: 'person', icon: 'people', titleKey: 'name',
-    columns: ['name', 'company', 'email', 'source', 'status', 'created_at'], rail: ['email', 'company', 'source'],
-    pills: [['All', null], ['From the website', (row) => row.source === 'connect'], ['From outreach', (row) => row.source === 'outreach'], ['No email', (row) => !row.email]],
-  },
-  {
-    ...lead, id: 'opportunities', label: 'Opportunities', one: 'opportunity', icon: 'target', titleKey: 'name', create: ['name', 'company', 'email', 'status', 'source', 'notes'],
-    columns: ['name', 'company', 'status', 'subject', 'sent_status', 'source', 'updated_at'], rail: ['company', 'email', 'source', 'sent_status', 'wave'],
-    pills: [['All', null], ['All open', isOpenLead], ['Needs follow-up', (row) => row.status === 'Replied'], ['Won', (row) => row.status === 'Won'], ['Lost', (row) => row.status === 'Lost']],
-    kpis: (rows) => [['Open', number(rows.filter(isOpenLead).length)], ['Needs follow-up', number(count(rows, 'status', 'Replied'))], ['Won', number(count(rows, 'status', 'Won'))], ['Win rate', winRate(rows, 'status')]],
-  },
-  {
-    ...lead, id: 'customers', label: 'Customers', one: 'customer', icon: 'handshake', titleKey: 'company', board: false,
-    where: (row) => row.status === 'Won', preset: { status: 'Won' }, create: ['company', 'name', 'email', 'source', 'notes'],
-    columns: ['company', 'name', 'email', 'source', 'updated_at'], rail: ['name', 'email', 'source'],
-    pills: [['All', null], ['No email', (row) => !row.email]],
-    emptyText: 'Opportunities you move to Won appear here.',
-  },
-  {
-    ...lead, id: 'rfps', label: 'RFPs', one: 'RFP', icon: 'document', collection: collections.rfps, unique: 'solicitation', titleKey: 'name', stageKey: 'stage', dateKey: 'due_date', sort: { key: 'due_date', dir: 'asc' },
+    ...base, id: 'opportunities', label: 'Opportunities', one: 'opportunity', icon: 'target', collection: collections.deals, titleKey: 'title', stageKey: 'stage', dateKey: 'next_follow_up_date', layout: 'kanban', email: true, timeline: true, imports: 'opportunities',
+    sort: { key: 'next_follow_up_date', dir: 'asc' }, money: true,
     fields: [
-      { key: 'name', label: 'Name', type: 'text', required: true, group: 'General' },
-      { key: 'agency', label: 'Agency', type: 'text', group: 'General' },
-      { key: 'solicitation', label: 'Solicitation', type: 'text', group: 'General' },
-      { key: 'stage', label: 'Stage', type: 'select', options: RFP_STAGES, initial: 'Review', group: 'Work' },
-      { key: 'due_date', label: 'Due', type: 'date', due: true, group: 'Work' },
-      { key: 'value', label: 'Value', type: 'money', group: 'Work' }, owner, ...SYSTEM,
+      field('title', 'Title', 'text', 'General', { required: true, max: 200 }), field('stage', 'Stage', 'select', 'General', { options: STAGES, initial: 'New' }), field('value', 'Est. value', 'money', 'General'),
+      field('probability', 'Probability', 'percent', 'General'), COMPANY, field('contact_id', 'Primary contact', 'ref', 'Work', { to: 'people', as: 'contact' }),
+      field('next_follow_up_date', 'Next follow-up', 'date', 'Work', { due: true }), OWNER,
+      field('lead_source', 'Lead source', 'select', 'System', { options: ['claude_hunt', 'website_connect', 'referral', 'outlook_import', 'manual'], initial: 'manual' }),
+      field('lost_reason', 'Lost reason', 'select', 'Work', { options: LOST_REASONS, only: (row) => row.stage === 'Closed Lost', required: true }), field('lost_note', 'Lost note', 'longtext', 'Work', { max: 4000, only: (row) => row.stage === 'Closed Lost' }),
+      at('closed_at', 'Closed'), at('converted_at', 'Converted to client'), ...SYSTEM,
+    ],
+    columns: ['title', 'stage', 'value', 'probability', 'account_id', 'contact_id', 'next_follow_up_date', 'lead_source', 'owner_email'], card: ['value', 'probability', 'lead_source', 'owner_email', 'next_follow_up_date', 'account_id', 'contact_id'],
+    rail: ['value', 'probability', 'next_follow_up_date', 'account_id', 'contact_id', 'owner_email'], create: ['title', 'stage', 'account_id', 'contact_id', 'value', 'probability', 'next_follow_up_date', 'lead_source', 'owner_email'],
+    pills: [['All', null], ['All open', isOpenDeal], ['Needs follow-up', needsFollowUp], ['My deals', mine], ['Won', (row) => row.stage === 'Closed Won'], ['Lost', (row) => row.stage === 'Closed Lost']],
+    kpis: (rows) => {
+      const open = rows.filter(isOpenDeal);
+      return [['Open pipeline', money(pipelineValue(open))], ['Weighted pipeline', money(weighted(open))], ['Needs follow-up', count(rows, needsFollowUp)], ['Win rate', winRate(rows, 'stage', 'Closed Won', 'Closed Lost')]];
+    },
+  },
+  {
+    ...accounts, id: 'customers', label: 'Customers', one: 'customer', icon: 'handshake', where: (row) => row.account_type === 'customer', preset: { account_type: 'customer' }, board: false, create: ['name', 'domain', 'address', 'linkedin', 'owner_email'],
+    columns: ['name', 'domain', 'owner_email', 'address', 'opportunities', 'updated_at'], pills: [['All', null], ['My customers', mine]], emptyText: 'Win an opportunity and convert it to a client to see it here.',
+  },
+  {
+    ...base, id: 'rfps', label: 'RFPs', one: 'RFP', icon: 'document', collection: collections.rfps, titleKey: 'name', stageKey: 'stage', dateKey: 'due_date', sort: { key: 'due_date', dir: 'asc' }, bulk: [],
+    fields: [
+      field('name', 'Name', 'text', 'General', { required: true }), field('agency', 'Agency', 'text', 'General'), field('solicitation', 'Solicitation', 'text', 'General'), field('stage', 'Stage', 'select', 'Work', { options: RFP_STAGES, initial: 'Review' }),
+      field('due_date', 'Due', 'date', 'Work', { due: true }), field('value', 'Value', 'money', 'Work'), OWNER, at('created_at', 'Created'), at('updated_at', 'Last updated'),
     ],
     columns: ['name', 'agency', 'stage', 'due_date', 'value', 'owner_email'], rail: ['agency', 'solicitation', 'due_date', 'value', 'owner_email'], create: ['name', 'agency', 'solicitation', 'stage', 'due_date', 'value', 'owner_email'],
     closed: (row) => !isOpenRfp(row),
-    pills: [['All', null], ['All open', isOpenRfp], ['Due in 7 days', (row) => isOpenRfp(row) && dueSoon(row)], ['Submitted', (row) => row.stage === 'Submitted']],
-    kpis: (rows) => [['Open', number(rows.filter(isOpenRfp).length)], ['Open value', money(sum(rows.filter(isOpenRfp), 'value'))], ['Due in 7 days', number(rows.filter((row) => isOpenRfp(row) && dueSoon(row)).length)], ['Win rate', winRate(rows, 'stage')]],
+    pills: [['All', null], ['All open', isOpenRfp], ['Due in 7 days', (row) => isOpenRfp(row) && within(7)(row)], ['Submitted', (row) => row.stage === 'Submitted']],
+    kpis: (rows) => [['Open', count(rows, isOpenRfp)], ['Open value', money(sum(rows.filter(isOpenRfp), 'value'))], ['Due in 7 days', count(rows, (row) => isOpenRfp(row) && within(7)(row))], ['Win rate', winRate(rows, 'stage', 'Won', 'Lost')]],
   },
   {
-    ...lead, id: 'tasks', label: 'Tasks', one: 'task', icon: 'check', collection: collections.tasks, unique: null, titleKey: 'name', dateKey: 'due_date', sort: { key: 'due_date', dir: 'asc' },
+    ...base, id: 'tasks', label: 'Tasks', one: 'task', icon: 'check', collection: collections.tasks, titleKey: 'title', stageKey: 'status', dateKey: 'due_date', layout: 'kanban', sort: { key: 'due_date', dir: 'asc' }, tabs: ['Home'], imports: 'tasks',
     fields: [
-      { key: 'name', label: 'Task', type: 'text', required: true, group: 'General' },
-      { key: 'status', label: 'Status', type: 'select', options: ['To do', 'Doing', 'Done'], initial: 'To do', group: 'Work' },
-      { key: 'due_date', label: 'Due', type: 'date', due: true, group: 'Work' }, { ...owner, label: 'Assignee' }, ...SYSTEM,
+      field('title', 'Title', 'text', 'General', { required: true, max: 200 }), field('status', 'Status', 'select', 'General', { options: ['To do', 'In progress', 'Done'], initial: 'To do' }), field('due_date', 'Due date', 'date', 'General', { due: true }),
+      { ...OWNER, label: 'Assignee' }, field('linked', 'Linked record', 'linked', 'Work', { as: 'linked_name' }), field('notes', 'Notes', 'longtext', 'General', { max: 20000 }), ...SYSTEM,
     ],
-    columns: ['name', 'status', 'due_date', 'owner_email'], rail: ['due_date', 'owner_email'], create: ['name', 'status', 'due_date', 'owner_email'],
+    columns: ['title', 'status', 'due_date', 'owner_email', 'linked'], rail: ['due_date', 'owner_email', 'linked'], create: ['title', 'status', 'due_date', 'owner_email', 'linked', 'notes'],
     closed: (row) => row.status === 'Done',
-    pills: [['All', null], ['To finish', waitingTasks], ['Due in 7 days', (row) => waitingTasks(row) && dueSoon(row)], ['Done', (row) => row.status === 'Done']],
+    pills: [['All', null], ['To finish', (row) => row.status !== 'Done'], ['My tasks', mine], ['Overdue', isOverdue], ['Due in 7 days', (row) => row.status !== 'Done' && within(7)(row)], ['Done', (row) => row.status === 'Done']],
   },
   {
-    ...lead, id: 'notes', label: 'Notes', one: 'note', icon: 'note', collection: collections.notes, unique: null, titleKey: 'name', stageKey: null,
-    fields: [{ key: 'name', label: 'Title', type: 'text', required: true, group: 'General' }, { key: 'body', label: 'Note', type: 'longtext', group: 'General' }, owner, ...SYSTEM],
-    columns: ['name', 'body', 'owner_email', 'updated_at'], rail: ['body', 'owner_email'], create: ['name', 'body'],
-    pills: [['All', null]],
-  },
-  {
-    ...lead, id: 'campaigns', label: 'Campaigns', one: 'campaign', icon: 'megaphone', collection: collections.campaigns, unique: null, titleKey: 'name', dateKey: 'start_date', sort: { key: 'start_date', dir: 'desc' },
+    ...base, id: 'lists', label: 'Lists', one: 'list', icon: 'list', collection: collections.lists, titleKey: 'name', tabs: ['People', 'Home'], unique: 'name', imports: 'lists',
     fields: [
-      { key: 'name', label: 'Name', type: 'text', required: true, group: 'General' },
-      { key: 'channel', label: 'Channel', type: 'select', options: ['Cold Email', 'LinkedIn', 'Teaming Outreach'], initial: 'Cold Email', group: 'General' },
-      { key: 'status', label: 'Status', type: 'select', options: ['Draft', 'Active', 'Paused', 'Completed'], initial: 'Draft', group: 'Work' },
-      { key: 'target_list', label: 'Target list', type: 'text', group: 'Work' },
-      { key: 'utm_campaign', label: 'UTM campaign', type: 'text', group: 'Work' },
-      { key: 'start_date', label: 'Starts', type: 'date', group: 'Work' }, { key: 'end_date', label: 'Ends', type: 'date', group: 'Work' }, owner, ...SYSTEM,
+      field('name', 'Name', 'text', 'General', { required: true, max: 160 }), field('description', 'Description or criteria', 'longtext', 'General', { max: 4000 }), field('source', 'Source', 'select', 'Work', { options: ['claude_hunt', 'outlook_import', 'manual'], initial: 'manual' }),
+      readonly('members', 'Members'), readonly('campaigns', 'Campaigns', 'chips'), OWNER, ...SYSTEM,
     ],
-    columns: ['name', 'channel', 'status', 'target_list', 'start_date', 'end_date', 'owner_email'], rail: ['channel', 'target_list', 'start_date', 'end_date', 'owner_email'], create: ['name', 'channel', 'status', 'target_list', 'start_date', 'end_date'],
-    pills: [['All', null], ['Active', (row) => row.status === 'Active'], ['Draft', (row) => row.status === 'Draft'], ['Completed', (row) => row.status === 'Completed']],
+    columns: ['name', 'description', 'source', 'members', 'campaigns', 'created_at'], rail: ['description', 'source', 'campaigns', 'owner_email'], create: ['name', 'description', 'source', 'owner_email'],
+    pills: [['All', null], ['From Claude Hunt', (row) => row.source === 'claude_hunt'], ['No campaign', (row) => !row.campaigns.length], ['Empty lists', (row) => !row.members]], emptyText: 'Group people here before you contact them.', createLabel: 'Add a list',
   },
   {
-    ...lead, id: 'lists', label: 'Lists', one: 'list', icon: 'list', collection: collections.lists, unique: null, titleKey: 'name', stageKey: null,
+    ...base, id: 'campaigns', label: 'Campaigns', one: 'campaign', icon: 'megaphone', collection: collections.campaigns, titleKey: 'name', stageKey: 'status', dateKey: 'start_date', tabs: ['Home', 'People'],
     fields: [
-      { key: 'name', label: 'List name', type: 'text', required: true, group: 'General' },
-      { key: 'criteria', label: 'Criteria', type: 'longtext', group: 'General' },
-      { key: 'source', label: 'Source', type: 'text', group: 'Work' }, { key: 'members', label: 'Members', type: 'number', group: 'Work' }, ...SYSTEM,
+      field('name', 'Campaign name', 'text', 'General', { required: true, max: 160 }), field('list_id', 'Target list', 'ref', 'General', { to: 'lists', as: 'list' }), field('channel', 'Channel', 'select', 'General', { options: ['Cold Email', 'LinkedIn', 'Teaming Outreach'], initial: 'Cold Email' }),
+      field('utm_campaign', 'UTM tag', 'text', 'General', { max: 200 }), field('status', 'Status', 'select', 'Work', { options: ['Draft', 'Active', 'Paused', 'Completed'], initial: 'Draft' }), OWNER,
+      field('start_date', 'Starts', 'date', 'Work'), field('end_date', 'Ends', 'date', 'Work'), field('criteria', 'Criteria', 'longtext', 'Work', { max: 4000 }), field('message_subject', 'Message subject', 'text', 'Work', { max: 300 }), field('message_body', 'Message', 'longtext', 'Work', { max: 20000 }),
+      readonly('total', 'Contacts'), readonly('sent', 'Sent'), readonly('replied', 'Replied'), readonly('leads', 'Moved to Lead'), readonly('converted', 'Opportunities'), ...SYSTEM,
     ],
-    columns: ['name', 'criteria', 'source', 'members', 'created_at'], rail: ['criteria', 'source', 'members'], create: ['name', 'criteria', 'source'],
-    pills: [['All', null], ['Empty lists', (row) => !row.members]],
+    columns: ['name', 'status', 'channel', 'list_id', 'utm_campaign', 'total', 'sent', 'replied', 'start_date', 'end_date', 'owner_email'], card: ['channel', 'list_id', 'start_date', 'owner_email'],
+    rail: ['channel', 'list_id', 'utm_campaign', 'start_date', 'end_date', 'owner_email'], create: ['name', 'list_id', 'channel', 'utm_campaign', 'status', 'start_date', 'end_date', 'message_subject', 'message_body', 'criteria'],
+    pills: [['All', null], ...['Draft', 'Active', 'Paused', 'Completed'].map((status) => [status, (row) => row.status === status]), ['My campaigns', mine]],
+    kpis: (rows) => funnel(Object.fromEntries(['total', 'sent', 'replied', 'leads', 'converted'].map((key) => [key, sum(rows, key)]))),
   },
 ];
+// Each step of a campaign, from the timeline of the people in it.
+export const funnel = (row) => [['Total contacts', number(row.total)], ['Sent', number(row.sent)], ['Replied', number(row.replied)], ['Moved to Lead', number(row.leads)], ['Converted to opportunity', number(row.converted)]];
 
 export const OBJECTS = Object.fromEntries(list.map((object) => [object.id, object]));
-export const fieldOf = (object, key) => object.fields.find((field) => field.key === key);
-export const optionsOf = (field) => (typeof field.options === 'function' ? field.options() : field.options) ?? [];
-export const titleOf = (object, row) => row[object.titleKey] || row.name || 'Untitled';
-export const rowsOf = (object) => object.collection.rows.filter((row) => !row.archived && (!object.where || object.where(row)));
-export const isBlank = (value) => value === null || value === undefined || value === '';
-// Objects the Worker cannot store yet accept nothing unless sample data is on.
+// Where the API's names lead in the app.
+export const PAGES = { accounts: 'companies', contacts: 'people', deals: 'opportunities' };
+export const fieldOf = (object, key) => object.fields.find((item) => item.key === key);
+export const optionsOf = (item) => item.options ?? [];
+// What a person reads: the linked record's name, not its id.
+export const valueOf = (item, row) => (item.as ? row[item.as] : row[item.key]);
+export const titleOf = (object, row) => row[object.titleKey] || 'Untitled';
+export const rowsOf = (object, archived = false) => object.collection.rows.filter((row) => Boolean(row.archived_at) === archived && (!object.where || object.where(row)));
+export const isBlank = (value) => value === null || value === undefined || value === '' || (Array.isArray(value) && !value.length);
+// RFPs accept nothing until sample data is on.
 export const isUsable = (object) => object.collection.live || object.collection.state === 'ready';
-export const countLabel = (object, n) => plural(n, object.one, object.id === 'rfps' ? 'RFPs' : object.label.toLowerCase());
+export const nouns = (object) => (object.id === 'rfps' ? 'RFPs' : object.label.toLowerCase());
+export const countLabel = (object, n) => plural(n, object.one, nouns(object));

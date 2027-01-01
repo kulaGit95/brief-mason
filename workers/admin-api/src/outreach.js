@@ -1,16 +1,35 @@
+// What scripts and the website send with OUTREACH_API_KEY.
+import { log, now } from './activities.js';
+import { clean, isEmail, toDomain } from './fields.js';
 import { HttpError, json, readJson } from './http.js';
-import { isEmail } from './leads.js';
+import { addMembers, addPeople, advance, listNamed, openDeals, withAccounts } from './people.js';
 
+const ACTOR = 'outreach-api';
+const MAX_ROWS = 500;
 // In the order an email moves through them. A sync never moves one backwards.
-const SENT_STATUSES = ['Draft', 'Scheduled', 'Sent', 'Bounced', 'Replied'];
-const MAX_UPDATES = 500;
-const rank = (column) => `CASE ${column} ${SENT_STATUSES.map((status, i) => `WHEN '${status}' THEN ${i}`).join(' ')} END`;
+const SENT = { Draft: 'email_draft', Scheduled: 'email_scheduled', Sent: 'email_sent', Bounced: 'email_bounced', Replied: 'email_sent' };
+const rank = (column) => `CASE ${column} WHEN 'email_draft' THEN 0 WHEN 'email_scheduled' THEN 1 WHEN 'email_sent' THEN 2 ELSE 3 END`;
 
-function clean(update, index) {
-  const fail = (message) => { throw new HttpError(422, `updates[${index}]: ${message}`); };
-  if (!update || typeof update !== 'object') fail('must be an object.');
+const at = (where, work) => {
+  try { return work(); } catch (error) {
+    if (error instanceof HttpError) throw new HttpError(422, `${where}: ${error.message}`);
+    throw error;
+  }
+};
+const fail = (message) => { throw new HttpError(422, message); };
+
+function readPerson(row) {
+  if (!row || typeof row !== 'object') fail('must be an object.');
+  const email = String(row.email ?? '').trim().toLowerCase();
+  if (!isEmail(email)) fail('email is missing or invalid.');
+  const { account_id, owner_email, stage, ...person } = clean('contacts', { source: 'claude_hunt', ...row, email, name: String(row.name ?? '').trim().slice(0, 120) || email });
+  return { ...person, company: String(row.company ?? '').trim().slice(0, 160), company_domain: toDomain(row.company_domain ?? row.domain) };
+}
+
+function readUpdate(row) {
+  const person = readPerson({ ...row, source: 'claude_hunt' });
   const text = (key, max) => {
-    const value = update[key] ?? '';
+    const value = row[key] ?? '';
     if (typeof value !== 'string') fail(`${key} must be text.`);
     return value.trim().slice(0, max);
   };
@@ -21,49 +40,101 @@ function clean(update, index) {
     if (!/T.*(Z|[+-]\d\d:?\d\d)$/.test(value) || Number.isNaN(Date.parse(value))) fail(`${key} must be an ISO 8601 time with a time zone.`);
     return new Date(value).toISOString();
   };
-  const email = text('email', 300).toLowerCase();
   const subject = text('subject', 500);
-  const sent_status = text('sent_status', 20);
-  if (!isEmail(email)) fail('email is missing or invalid.');
+  const status = text('sent_status', 20);
   if (!subject) fail('subject is missing.');
-  if (!SENT_STATUSES.includes(sent_status)) fail(`sent_status must be one of ${SENT_STATUSES.join(', ')}.`);
-  return {
-    email, subject, sent_status,
-    name: text('name', 120) || email,
-    company: text('company', 160),
-    wave: text('wave', 80),
-    scheduled_at: date('scheduled_at'),
-    replied_at: date('replied_at') ?? (sent_status === 'Replied' ? new Date().toISOString() : null),
-  };
+  if (!Object.hasOwn(SENT, status)) fail(`sent_status must be one of ${Object.keys(SENT).join(', ')}.`);
+  const replied = date('replied_at') ?? (status === 'Replied' ? now() : null);
+  return { person, subject, status, wave: text('wave', 80), scheduled: date('scheduled_at'), replied };
 }
 
-// POST /api/outreach/sync with { "updates": [...] }. All or nothing.
+// POST /api/outreach/sync. Takes { contacts, companies, list } from hunting and
+// { updates } about emails, together or apart. A bare array counts as contacts.
+// Everything is checked before anything is saved.
 export async function syncOutreach(request, env) {
-  const { updates } = await readJson(request);
-  if (!Array.isArray(updates) || !updates.length) throw new HttpError(422, 'Send { "updates": [...] } with at least one update.');
-  if (updates.length > MAX_UPDATES) throw new HttpError(413, `Send at most ${MAX_UPDATES} updates at a time.`);
-  const rows = JSON.stringify(updates.map(clean));
-  const at = new Date().toISOString();
-  const get = (key) => `j.value ->> '${key}'`;
-  const emailsWith = (status) => `SELECT ${get('email')} FROM json_each(?2) j WHERE ${get('sent_status')} = '${status}'`;
+  const body = await readJson(request);
+  const { contacts = [], companies = [], updates = [], list } = Array.isArray(body) ? { contacts: body } : body;
+  for (const [name, rows] of Object.entries({ contacts, companies, updates })) {
+    if (!Array.isArray(rows)) fail(`${name} must be a list.`);
+    if (rows.length > MAX_ROWS) throw new HttpError(413, `Send at most ${MAX_ROWS} ${name} at a time.`);
+  }
+  if (!contacts.length && !companies.length && !updates.length) fail('Send { "contacts": [...] }, { "companies": [...] } or { "updates": [...] } with at least one record.');
+  if (list !== undefined && (typeof list !== 'string' || !list.trim() || list.trim().length > 160)) fail('list must be a list name.');
 
-  // Whole lists go through json_each because the free plan caps the number of
-  // queries per request.
-  const [created] = await env.DB.batch([
-    env.DB.prepare(`INSERT INTO leads (name, company, email, source, updated_at)
-      SELECT ${get('name')}, ${get('company')}, ${get('email')}, 'outreach', ?1 FROM json_each(?2) j WHERE true
-      ON CONFLICT (email) DO NOTHING`).bind(at, rows),
-    env.DB.prepare(`INSERT INTO outreach_log (lead_id, subject, wave, scheduled_at, sent_status, replied_at)
-      SELECT l.id, ${get('subject')}, ${get('wave')}, ${get('scheduled_at')}, ${get('sent_status')}, ${get('replied_at')}
-      FROM json_each(?1) j JOIN leads l ON l.email = ${get('email')} WHERE true
-      ON CONFLICT (lead_id, subject, wave) DO UPDATE SET
-        scheduled_at = COALESCE(excluded.scheduled_at, scheduled_at),
-        replied_at = COALESCE(replied_at, excluded.replied_at),
-        sent_status = CASE WHEN ${rank('excluded.sent_status')} > ${rank('outreach_log.sent_status')}
-          THEN excluded.sent_status ELSE outreach_log.sent_status END`).bind(rows),
-    // Moves a lead forward, and leaves any status you set by hand past that point.
-    env.DB.prepare(`UPDATE leads SET status = 'Replied', updated_at = ?1 WHERE status IN ('New', 'Contacted') AND email IN (${emailsWith('Replied')})`).bind(at, rows),
-    env.DB.prepare(`UPDATE leads SET status = 'Contacted', updated_at = ?1 WHERE status = 'New' AND email IN (${emailsWith('Sent')})`).bind(at, rows),
+  const firms = companies.map((row, i) => at(`companies[${i}]`, () => {
+    const { owner_email, ...firm } = clean('accounts', row ?? {});
+    return firm;
+  }));
+  const found = contacts.map((row, i) => at(`contacts[${i}]`, () => readPerson(row)));
+  const emails = updates.map((row, i) => at(`updates[${i}]`, () => readUpdate(row)));
+
+  if (firms.length) {
+    await withAccounts(env, firms.map((firm) => ({ company: firm.name, company_domain: firm.domain })), ACTOR);
+    // Adds details the record lacks, and leaves anything already there.
+    await env.DB.prepare(`UPDATE accounts SET linkedin = COALESCE(accounts.linkedin, j.value ->> 'linkedin'), address = COALESCE(accounts.address, j.value ->> 'address'), updated_by = ?2, updated_at = ?3
+      FROM json_each(?1) j WHERE (accounts.domain = j.value ->> 'domain' OR (j.value ->> 'domain' IS NULL AND accounts.name = j.value ->> 'name' COLLATE NOCASE))
+        AND ((accounts.linkedin IS NULL AND j.value ->> 'linkedin' IS NOT NULL) OR (accounts.address IS NULL AND j.value ->> 'address' IS NOT NULL))`).bind(JSON.stringify(firms), ACTOR, now()).run();
+  }
+  const people = [...new Map([...emails.map((item) => item.person), ...found].map((person) => [person.email, person])).values()];
+  const { created, ids } = people.length ? await addPeople(env, people, ACTOR, { fillBlanks: true }) : { created: [], ids: new Map() };
+  let listId = null;
+  if (list) {
+    listId = await listNamed(env, list.trim(), 'claude_hunt', ACTOR);
+    await addMembers(env, 'list', listId, people.map((person) => ids.get(person.email)), ACTOR).run();
+  }
+  if (emails.length) await saveEmails(env, emails.map((item) => ({ ...item, contact: ids.get(item.person.email) })));
+  return json({ synced: updates.length || people.length, leadsCreated: created.length, contactsCreated: created.length, list_id: listId });
+}
+
+// Each wave is a campaign, so its funnel fills itself in.
+async function saveEmails(env, emails) {
+  const waves = JSON.stringify([...new Set(emails.map((item) => item.wave).filter(Boolean))]);
+  const time = now();
+  const [, known] = await env.DB.batch([
+    env.DB.prepare(`INSERT INTO campaigns (name, status, created_by, updated_by, created_at, updated_at) SELECT value, 'Active', ?2, ?2, ?3, ?3 FROM json_each(?1)
+      WHERE NOT EXISTS (SELECT 1 FROM campaigns k WHERE k.name = value AND k.archived_at IS NULL)`).bind(waves, ACTOR, time),
+    env.DB.prepare('SELECT MAX(id) AS id, name FROM campaigns WHERE archived_at IS NULL AND name IN (SELECT value FROM json_each(?)) GROUP BY name').bind(waves),
   ]);
-  return json({ synced: updates.length, leadsCreated: created.meta.changes });
+  const campaigns = new Map(known.results.map((row) => [row.name, row.id]));
+  const entries = emails.flatMap(({ contact, subject, status, wave, scheduled, replied }) => {
+    const id = `outreach:${contact}:${wave}:${subject}`;
+    const common = { contact, subject, campaign: campaigns.get(wave) ?? null };
+    return [{ ...common, id, type: SENT[status], direction: 'outbound', at: scheduled ?? time, dated: scheduled ? 1 : 0 },
+      ...(replied ? [{ ...common, id: `${id}:reply`, type: 'email_received', direction: 'inbound', at: replied, dated: 1 }] : [])];
+  });
+  const get = (key) => `j.value ->> '${key}'`;
+  const withStatus = (...wanted) => emails.filter((item) => wanted.includes(item.status)).map((item) => item.contact);
+  const replied = [...new Set([...withStatus('Replied'), ...emails.filter((item) => item.replied).map((item) => item.contact)])];
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO campaign_members (campaign_id, contact_id, created_by, created_at) SELECT DISTINCT ${get('campaign')}, ${get('contact')}, ?2, ?3 FROM json_each(?1) j
+      WHERE ${get('campaign')} IS NOT NULL ON CONFLICT DO NOTHING`).bind(JSON.stringify(entries), ACTOR, time),
+    env.DB.prepare(`INSERT INTO activities (type, subject, direction, message_id, account_id, contact_id, campaign_id, actor_email, occurred_at, created_at)
+      SELECT ${get('type')}, ${get('subject')}, ${get('direction')}, ${get('id')}, c.account_id, c.id, ${get('campaign')}, ?2, ${get('at')}, ?3
+      FROM json_each(?1) j JOIN contacts c ON c.id = ${get('contact')} WHERE true
+      ON CONFLICT (message_id) DO UPDATE SET
+        occurred_at = CASE WHEN (SELECT MAX(${get('dated')}) FROM json_each(?1) j WHERE ${get('id')} = excluded.message_id) = 1 AND activities.type <> 'email_received' THEN excluded.occurred_at ELSE activities.occurred_at END,
+        type = CASE WHEN ${rank('excluded.type')} > ${rank('activities.type')} THEN excluded.type ELSE activities.type END`).bind(JSON.stringify(entries), ACTOR, time),
+    ...advance(env, withStatus('Sent', 'Replied'), 'Contacted', ACTOR),
+    ...advance(env, replied, 'Lead', ACTOR),
+  ]);
+}
+
+// POST /api/leads: a brief from the /connect form (functions/api/connect.js). It
+// becomes a person, their company, a note with the text, and a deal in New.
+export async function receiveBrief(request, env) {
+  const actor = 'website-form';
+  const body = await readJson(request);
+  const person = readPerson({ ...body, source: 'website_form' });
+  const note = typeof body.notes === 'string' ? body.notes.trim().slice(0, 20_000) : '';
+  const { ids } = await addPeople(env, [person], actor, { fillBlanks: true });
+  const id = ids.get(person.email);
+  // Taking the new source puts someone from outreach who sends a brief under the
+  // cleanup in people.js. Writing again also brings an archived person back.
+  await env.DB.batch([
+    env.DB.prepare("UPDATE contacts SET source = 'website_form', stage = COALESCE(stage, 'New'), archived_at = NULL, updated_at = ?, updated_by = ? WHERE id = ?").bind(now(), actor, id),
+    ...openDeals(env, [id], actor, null),
+  ]);
+  const deal = await env.DB.prepare("SELECT id FROM sales_deals WHERE contact_id = ? AND archived_at IS NULL AND stage NOT IN ('Closed Won', 'Closed Lost') ORDER BY id DESC LIMIT 1").bind(id).first();
+  if (note) await log(env, 'deals', deal.id, { type: 'note', subject: 'Brief from the website', body: note }, actor).run();
+  return json({ ok: true, contact_id: id, deal_id: deal.id }, 201);
 }

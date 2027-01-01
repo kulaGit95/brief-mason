@@ -1,10 +1,11 @@
 // Cmd+K: go to a page, run an action, or open a record.
 import { $, el, icon } from './dom.js';
 import { APPS } from './apps.js';
-import { isUsable, OBJECTS, rowsOf, titleOf } from './objects.js';
+import { isUsable, nouns, OBJECTS, rowsOf, titleOf } from './objects.js';
 import { canLayout, currentObject, exportView, LAYOUTS, openCreate, setLayout } from './record-view.js';
+import { syncOutlook } from './dialogs.js';
 import { openImport } from './import.js';
-import { sampleOn } from './store.js';
+import { collections } from './store.js';
 
 const palette = $('palette');
 const input = $('palette-input');
@@ -13,27 +14,26 @@ let items = [];
 let active = 0;
 
 const go = (hash) => () => { location.hash = hash; };
-const nouns = (object) => (object.id === 'rfps' ? 'RFPs' : object.label.toLowerCase());
 
 function actions() {
   const here = currentObject();
   const objects = Object.values(OBJECTS).filter(isUsable).toSorted((a, b) => (b === here) - (a === here));
   return [
     ...objects.map((object) => ({ label: `Create ${object.one}`, icon: 'plus', run: () => openCreate(object) })),
-    ...(here?.collection.state === 'ready' ? [{ label: `Export view (CSV): ${here.label}`, icon: 'download', run: exportView }] : []),
-    ...objects.map((object) => ({ label: `Import ${nouns(object)} (CSV/JSON)`, icon: 'upload', run: () => openImport(object) })),
+    ...(here?.collection.state === 'ready' ? [{ label: `Export view (CSV): ${here.label}`, icon: 'download', run: () => exportView() }] : []),
+    ...objects.filter((object) => object.imports).map((object) => ({ label: `Import ${nouns(object)} (CSV/JSON)`, icon: 'upload', run: () => openImport(object) })),
+    { label: 'Sync Outlook', icon: 'sync', run: syncOutlook },
     ...(here ? LAYOUTS.filter(([id]) => canLayout(here, id)).map(([id, label, name]) => ({ label: `Show as ${label.toLowerCase()}`, icon: name, run: () => setLayout(id) })) : []),
   ];
 }
-const pages = () => Object.entries(APPS).flatMap(([appId, app]) => app.groups.flatMap(([, views]) => views).map(([id, label, name]) => ({ label, hint: app.name, icon: name, run: go(`#${appId}/${id}`) })));
+const pages = () => Object.entries(APPS).flatMap(([appId, app]) => app.groups.flatMap(([group, views]) => views.map((view) => [...view, app.subs ? `CRM, ${group}` : app.name])).map(([id, label, name, hint]) => ({ label, hint, icon: name, run: go(`#${appId}/${id}`) })));
 
 function records(q) {
   const found = [];
   for (const object of Object.values(OBJECTS)) {
-    // Every lead is a person, so leads are listed once.
-    if (['opportunities', 'customers'].includes(object.id)) continue;
+    if (object.id === 'customers') continue; // Already listed as a company.
     for (const row of rowsOf(object)) {
-      if (!['name', 'company', 'email', 'domain', 'agency', 'solicitation'].some((key) => String(row[key] ?? '').toLowerCase().includes(q))) continue;
+      if (!['name', 'title', 'company', 'email', 'domain', 'agency', 'solicitation'].some((key) => String(row[key] ?? '').toLowerCase().includes(q))) continue;
       found.push({ label: titleOf(object, row), hint: [row.company, object.collection.live ? object.label : `${object.label}, sample`].filter(Boolean).join(', '), icon: object.icon, run: go(`#crm/${object.id}/${row.id}`) });
       if (found.length === 8) return found;
     }
@@ -55,7 +55,7 @@ function choose(item) {
 function draw() {
   const q = input.value.trim().toLowerCase();
   const matches = (item) => q.split(/\s+/).every((word) => `${item.label} ${item.hint ?? ''}`.toLowerCase().includes(word));
-  const { leads } = { leads: OBJECTS.people.collection };
+  const states = Object.values(collections).map((collection) => collection.state);
   const groups = [['Records', q ? records(q) : []], ['Pages', pages().filter(matches)], ['Actions', actions().filter(matches).slice(0, q ? 12 : 5)]].filter(([, list]) => list.length);
   items = groups.flatMap(([, list]) => list);
   active = 0;
@@ -71,7 +71,7 @@ function draw() {
     group.ariaLabel = name;
     return group;
   }));
-  $('palette-note').textContent = leads.state === 'loading' ? 'Loading records' : leads.state === 'error' ? 'Records could not be loaded.' : items.length ? '' : 'Nothing matches. Search finds pages, actions and records. It cannot answer questions yet.';
+  $('palette-note').textContent = states.includes('loading') ? 'Loading records' : states.includes('error') ? 'Some records could not be loaded.' : items.length ? '' : 'Nothing matches. Search finds pages, actions and records. It cannot answer questions yet.';
   highlight();
 }
 
@@ -81,10 +81,10 @@ export function openPalette() {
   input.value = '';
   palette.showModal();
   draw();
-  OBJECTS.people.collection.load();
-  if (sampleOn()) for (const object of Object.values(OBJECTS)) object.collection.load();
+  for (const collection of Object.values(collections)) collection.load();
 }
-for (const collection of new Set(Object.values(OBJECTS).map((object) => object.collection))) collection.subscribe(() => { if (palette.open) draw(); });
+// Results that arrive late are added without moving the highlight.
+for (const collection of Object.values(collections)) collection.subscribe(() => { if (palette.open) { const at = active; draw(); active = Math.min(at, Math.max(0, items.length - 1)); highlight(); } });
 
 input.addEventListener('input', draw);
 input.addEventListener('keydown', (event) => {

@@ -17,9 +17,12 @@ async function findKey(team, kid) {
 }
 
 // Checks the token Cloudflare Access adds to each request, so the API stays
-// closed even if the Access application is removed or misconfigured.
+// closed even if the Access application is removed or misconfigured. Returns the
+// admin's email for `actor_email`. It is read from the signed token: Access sends
+// the same address in Cf-Access-Authenticated-User-Email, but unsigned.
 export async function requireAccess(request, env) {
-  if (env.LOCAL_DEV === 'true') return; // Set only in .dev.vars.
+  // Set only in .dev.vars. The header lets you act as different admins locally.
+  if (env.LOCAL_DEV === 'true') return (request.headers.get('cf-access-authenticated-user-email') ?? 'local@example.com').toLowerCase();
   if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) throw new HttpError(503, 'ACCESS_TEAM_DOMAIN and ACCESS_AUD are not set in wrangler.jsonc.');
 
   const denied = new HttpError(401, 'Sign in through Cloudflare Access.');
@@ -44,6 +47,8 @@ export async function requireAccess(request, env) {
   const algorithm = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
   const key = await crypto.subtle.importKey('jwk', { kty: jwk.kty, n: jwk.n, e: jwk.e }, algorithm, false, ['verify']);
   if (!(await crypto.subtle.verify(algorithm, key, signature, encoder.encode(`${head}.${body}`)))) throw denied;
+  if (!claims.email) throw denied; // Service tokens have no email to record.
+  return claims.email.toLowerCase();
 }
 
 const digest = async (text) => new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(text)));
