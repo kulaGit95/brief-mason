@@ -45,8 +45,9 @@ export const dueLabel = (value) => {
 };
 const within = (days) => (row) => Boolean(row.due_date) && daysTo(row.due_date) <= days;
 export const isOpenDeal = (row) => !isWon(row) && !isLost(row);
-// The one rule for follow-ups. The API clears the date when a deal closes.
-export const needsFollowUp = (row) => Boolean(row.next_follow_up_date) && row.next_follow_up_date <= dayKey(new Date());
+// The one rule for follow-ups. The API clears the date when a deal closes, and
+// nobody is reminded to chase someone marked Do not contact.
+export const needsFollowUp = (row) => Boolean(row.next_follow_up_date) && row.next_follow_up_date <= dayKey(new Date()) && !row.do_not_contact;
 export const isOverdue = (task) => task.status !== 'Done' && Boolean(task.due_date) && task.due_date < dayKey(new Date());
 const isOpenRfp = (row) => ['Review', 'In-Progress', 'On Hold'].includes(row.stage);
 export const mine = (row) => Boolean(session.email) && row.owner_email === session.email;
@@ -87,7 +88,7 @@ const list = [
     ],
     columns: ['name', 'email', 'created_by', 'account_id', 'phones', 'created_at', 'job_title', 'linkedin', 'source'], rail: ['email', 'phones', 'account_id', 'job_title', 'owner_email'],
     create: ['name', 'email', 'account_id', 'phones', 'job_title', 'linkedin', 'source', 'owner_email'], calc: { name: 'count', email: 'unique', phones: 'empty' },
-    pills: [['All', null], ['My people', mine], ['From the website', (row) => ['website_form', 'website_booking'].includes(row.source)], [fromClaude, (row) => row.source === 'claude_hunt'], ['In the pipeline', (row) => Boolean(row.stage)], ['No email', (row) => !row.email]],
+    pills: [['All', null], ['My people', mine], ['From the website', (row) => ['website_form', 'website_booking'].includes(row.source)], [fromClaude, (row) => row.source === 'claude_hunt'], ['In the pipeline', (row) => Boolean(row.stage)], ['No email', (row) => !row.email], ['Do not contact', (row) => Boolean(row.do_not_contact)]],
   },
   {
     ...base, id: 'opportunities', label: 'Opportunities', one: 'opportunity', icon: 'target', collection: collections.deals, titleKey: 'title', stageKey: 'stage', dateKey: 'next_follow_up_date', layout: 'kanban', email: true, timeline: true, imports: 'opportunities',

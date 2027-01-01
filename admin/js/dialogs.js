@@ -1,7 +1,7 @@
 // Dialogs for actions that touch more than one field or record.
-import { $, button, el, plural } from './dom.js';
+import { $, button, dayKey, el, plural } from './dom.js';
 import { api } from './api.js';
-import { control } from './fields.js';
+import { control, stopText } from './fields.js';
 import { fieldOf, labelOf, OBJECTS, optionsOf, rowsOf, stageFor, stageOf } from './objects.js';
 import { collections, refresh, session } from './store.js';
 import { toast } from './ui.js';
@@ -87,9 +87,9 @@ export async function addTo(kind, key, ids) {
   return ask(`Add to a ${kind}`, [labelled(kind === 'list' ? 'List' : 'Campaign', pick), naming, key === 'account_ids' && text('Adds everyone in People who works at the chosen companies.')].filter(Boolean), `Add to ${kind}`, async () => {
     const id = pick.value === 'new' ? (await collections[page].create({ name: name.value.trim() })).id : Number(pick.value);
     if (pick.value === 'new') { pick.prepend(new Option(name.value.trim(), id)); pick.value = id; show(); } // So trying again does not make two.
-    const { added, found } = await api(`/api/${page}/${id}/members`, 'POST', { [key]: ids });
+    const { added, found, blocked } = await api(`/api/${page}/${id}/members`, 'POST', { [key]: ids });
     refresh(page, 'contacts');
-    toast(found === 0 ? 'No people are linked to those companies yet.' : `Added ${plural(added, 'person', 'people')}${found > added ? `. ${found - added} already there` : ''}`);
+    toast(found === 0 ? 'No people are linked to those companies yet.' : `Added ${plural(added, 'person', 'people')}${found > added + blocked ? `. ${found - added - blocked} already there` : ''}${blocked ? `. ${blocked} left out: Do not contact` : ''}`);
   });
 }
 
@@ -98,7 +98,36 @@ export function pushToPipeline(listId, ids) {
   return ask('Push to Sales Pipeline', [text(`${plural(ids.length, 'person enters', 'people enter')} the pipeline at ${stageFor('entry')?.label ?? 'the first stage'}. Anyone already further along stays where they are.`), el('label', { className: 'check' }, also, el('span', {}, 'Also create a linked Opportunity card'))], 'Push to pipeline', async () => {
     const result = await api(`/api/lists/${listId}/push-to-pipeline`, 'POST', { contact_ids: ids, create_opportunity: also.checked });
     refresh('contacts', 'deals', 'accounts', 'campaigns');
-    toast(`Pushed ${plural(result.pushed, 'person', 'people')}${also.checked ? ` and created ${plural(result.opportunities, 'opportunity', 'opportunities')}` : ''}`);
+    toast(`Pushed ${plural(result.pushed, 'person', 'people')}${also.checked ? ` and created ${plural(result.opportunities, 'opportunity', 'opportunities')}` : ''}${result.blocked ? `. ${result.blocked} left out: Do not contact` : ''}`);
+  });
+}
+
+// Marks or unmarks a person. Undoing a request to stop asks first.
+export async function setDoNotContact(row, on) {
+  const run = async () => {
+    await api(`/api/contacts/${row.id}/do-not-contact`, 'POST', { on });
+    refresh('contacts', 'deals');
+    toast(on ? `${row.name} is marked Do not contact` : `${row.name} can be contacted again`, on ? { action: { label: 'Undo', run: () => setDoNotContact(row, false) } } : {});
+  };
+  if (!on && row.do_not_contact) return ask(`Contact ${row.name} again`, [text(`${stopText(row)} Remove the mark only if that has changed.`)], 'Remove the mark', run);
+  try { await run(); return true; } catch (error) { toast(`Not saved. ${error.message}`, { error: true }); return false; }
+}
+
+// Logs a reply or a bounce for the person, or for the person on an opportunity.
+export function logAnswer(object, row, type) {
+  const reply = type === 'email_received';
+  const today = dayKey(new Date());
+  const date = el('input', { type: 'date', required: true, value: today, max: today, min: '2000-01-01' });
+  const summary = el('textarea', { rows: 3, maxLength: 255, required: reply });
+  const link = el('input', { type: 'url', maxLength: 2000, pattern: 'https://.+', placeholder: 'https://outlook.office.com/...' });
+  const stop = el('input', { type: 'checkbox' });
+  return ask(reply ? 'Log a reply' : 'Log a bounce', [labelled('Date', date), labelled(reply ? 'Short summary, up to 255 characters' : 'Note (optional)', summary), labelled('Link to the email in Outlook (optional)', link),
+    reply ? el('label', { className: 'check' }, stop, el('span', {}, 'They asked me to stop. Mark them Do not contact.')) : text('This marks the address Do not contact. Correcting the email address later clears it.')], reply ? 'Log reply' : 'Log bounce', async () => {
+    // Noon keeps the same calendar day wherever it is read.
+    const occurred_at = date.value === dayKey(new Date()) ? undefined : new Date(`${date.value}T12:00`).toISOString();
+    await api('/api/activities', 'POST', { on: object.collection.name, id: row.id, type, body: summary.value, occurred_at, web_link: link.value.trim(), ...(reply && { do_not_contact: stop.checked }) });
+    refresh('contacts', 'deals', 'campaigns');
+    toast(!reply || stop.checked ? 'Logged, and marked Do not contact' : 'Logged on the timeline');
   });
 }
 

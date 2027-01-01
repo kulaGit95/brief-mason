@@ -70,6 +70,10 @@ npx wrangler d1 export DB --remote --output /path/outside/repo/backup.sql -c wor
 
 The old website works with the new Worker. The other way round, briefs still arrive but deals lose their source.
 
+### Do not contact and email snippets
+
+`0006_do_not_contact.sql` adds the list of addresses, and **cuts saved emails to 255 characters for good**. Back up first.
+
 ## API
 
 Access means a signed-in admin. Every change is stamped with that admin's email from the Access token. Emails sent in a request body are ignored.
@@ -94,7 +98,8 @@ Access means a signed-in admin. Every change is stamped with that admin's email 
 | `GET`, `POST`, `DELETE /api/lists/:id/members` | Access | `contact_ids` or `account_ids`. Campaigns have the same route. |
 | `POST /api/lists/:id/push-to-pipeline` | Access | `contact_ids`, `create_opportunity` |
 | `POST /api/campaigns/:id/clone` | Access | Makes a draft |
-| `GET`, `POST /api/activities` | Access | The timeline of one record, or of everything |
+| `GET`, `POST /api/activities` | Access | The timeline of one record, or of everything. `POST` logs `note`, `call`, `email_sent`, `email_received` or `email_bounced`, with optional `occurred_at`, `web_link` and, for a reply, `do_not_contact`. Emails keep 255 characters. |
+| `POST /api/contacts/:id/do-not-contact` | Access | `{on}`, true or false |
 | `POST /api/import/:object` | Access | `companies`, `people`, `opportunities`, `tasks` or `lists`. Up to 1000 rows. A preview unless `dry_run` is `false`. Existing records are skipped. |
 | `POST /api/integrations/outlook/sync` | Access | Returns 409 until Outlook is connected |
 | `POST /api/leads` | API key | The website form. Saves a contact, a note and a deal in the first stage. Takes optional `utm_source`, `utm_medium`, `utm_campaign` and `utm_content`, which are cleaned and never rejected. |
@@ -113,6 +118,8 @@ curl https://admin.briefmason.com/api/outreach/sync \
 - Up to 500 of each per call. If one is invalid, none are saved.
 - Existing records only have their blanks filled in.
 - Sent moves a person and their open deals to the stage with the `contacted` role, and Replied to the one with `replied` (Contacted and Lead, unless you change them). Nothing moves backwards.
+- Anyone marked Do not contact comes back in `blocked`, a list of email addresses. They are not created, filled in or added to a list. Emails to them are still logged if they are in the CRM. Drop these addresses from your next search.
+- Bounced marks the address Do not contact.
 
 ## Automatic cleanup
 
@@ -122,7 +129,7 @@ Every day at 20:30 UTC the Worker erases people when all of these are true:
 - they have no won deal, whatever that stage is called, and their company is not a customer
 - nothing about them, their deals or their timeline has changed for `retentionMonths` (`src/data/connect.mjs`, now 6), counting a month as 30 days
 
-Erasing removes the person, their timeline, their tasks and any deal that was not won. This backs the promise on `/privacy`. **Move clients' deals to the won stage**, or they go too. Archiving does not count as deleting.
+Erasing removes the person, their timeline, their tasks and any deal that was not won. An address marked Do not contact because they asked is kept, and nothing else. One marked because it bounced is deleted too. This backs the promise on `/privacy`. **Move clients' deals to the won stage**, or they go too. Archiving does not count as deleting.
 
 The number erased is in the Worker's logs. If someone asks you to delete their brief, use **Erase personal data** in their record's menu, and remove it from the `INTAKE` KV namespace as well.
 

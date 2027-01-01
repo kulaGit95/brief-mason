@@ -218,15 +218,17 @@ Stages and dropdowns are both edited in **CRM Settings**, on a page called "Stag
 
 | Action | For a marked person |
 |---|---|
-| CSV or JSON import | Skipped, with the reason "Do not contact" |
+| CSV or JSON import | Skipped, with the reason "Do not contact". Opportunities and tasks that name them are skipped too |
 | Outreach sync, `contacts` | Not created, filled in or added to a list. Returned in a new `blocked` list so Claude can drop them |
-| Outreach sync, `updates` | Logged if they are already in the CRM. Never creates them |
+| Outreach sync, `updates` | Logged if they are already in the CRM. Never creates them. `Bounced` marks the address, once |
 | Add to a list or campaign, or push to pipeline | Left out, and the result says how many |
 | Send Email | Disabled, with the reason |
 | `/connect` brief | **Arrives as normal**, because they wrote to you. The mark stays until you remove it |
 | Follow-up and try-again reminders | Hidden |
 
-- **When a person is erased,** by hand or by the 6-month cleanup, an `asked` mark keeps the email address and nothing else. A `bounced` mark is deleted with them.
+- **When a person is erased,** by hand or by the 6-month cleanup, an `asked` mark keeps the email address and nothing else, not even who marked it or when. A `bounced` mark is deleted with them.
+- **Changing a marked person's address:** an `asked` mark covers the new address too. A `bounced` mark is removed.
+- **Exports** of people and opportunities always have a "Do not contact" column.
 - **Privacy page:** add that if you ask not to be contacted, your email address is kept so that request can be honored.
 
 ## Done when
@@ -237,7 +239,7 @@ Stages and dropdowns are both edited in **CRM Settings**, on a page called "Stag
 # Part 5. Hand-logged email
 Today the timeline accepts only notes, calls and sent emails, so a reply cannot be logged by hand.
 
-- **Log a reply:** date, short summary and optional Outlook link. Moves the deal to the `replied` stage. Offers "They asked me to stop".
+- **Log a reply:** date, short summary and optional Outlook link. Moves the deal to the `replied` stage. Offers "They asked me to stop", which marks the person and leaves the deal where it is. The campaign that last emailed them gets the reply.
 - **Log a bounce:** marks the person Do not contact with the reason `bounced`.
 - **Snippets only:** emails save the subject and the first 255 characters. Today, Send Email saves the full message. Outlook sync must do the same when it arrives in R4.
 - **API:** `POST /api/activities` also accepts `email_received` and `email_bounced`, plus `occurred_at` and `web_link`. Links must start with `https://`.

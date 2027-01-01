@@ -4,6 +4,8 @@ import { dueLabel, isBlank, labelOf, OBJECTS, optionsOf, PAGES, rowsOf, titleOf,
 import { toast } from './ui.js';
 
 export const badge = (value, field) => el('span', { className: `badge ${toneOf(value, field)}` }, labelOf(value, field));
+export const stopText = (row) => (row.do_not_contact === 'bounced' ? 'Emails to this address bounce.' : 'They asked you to stop.');
+export const stopBadge = (row) => (row.do_not_contact ? el('span', { className: 'badge stop', title: stopText(row) }, 'Do not contact') : null);
 export const avatar = (name) => el('span', { className: 'avatar', ariaHidden: 'true' }, name.trim().split(/\s+/).slice(0, 2).map((word) => word[0]).join('').toUpperCase());
 // Opens the other record. Addresses come from our own ids.
 export const recordChip = (page, id, name) => el('a', { className: 'record-chip', href: `#crm/${page}/${id}` }, name);
@@ -26,7 +28,7 @@ export function cell(field, row, { closed = false, short = false } = {}) {
     case 'domain': return /^[a-z0-9.-]+$/i.test(value) ? outside(`https://${value}`, value) : value;
     case 'link': return /^https?:\/\/([a-z]+\.)?linkedin\.com\//i.test(value) ? outside(value, value.replace(/^https?:\/\/([a-z]+\.)?linkedin\.com\//i, '').replace(/\/$/, '') || 'LinkedIn') : value;
     case 'date': {
-      if (!field.due || closed) return day(value);
+      if (!field.due || closed || row.do_not_contact) return day(value);
       const label = dueLabel(value);
       return el('span', { className: 'due' }, day(value), el('span', { className: `badge ${label.startsWith('Due in') ? 'plain' : 'warm'}` }, label));
     }

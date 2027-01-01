@@ -4,6 +4,7 @@
 import { retentionMonths } from '../../../src/data/connect.mjs';
 import { log, now } from './activities.js';
 import { keysOf } from './stages.js';
+import { forgetMarks, notMarked } from './suppression.js';
 
 const key = (text) => (text ?? '').trim().toLowerCase();
 // Shared mailboxes say nothing about where someone works.
@@ -64,9 +65,10 @@ export async function addPeople(env, people, actor, { fillBlanks = false, owner 
   return { created: [...fresh], ids: new Map(known.map((row) => [row.email, row.id])) };
 }
 
-// Adds people to a list or campaign. Anyone already there is left alone.
+// Adds people to a list or campaign. Anyone already there is left alone, and
+// anyone marked Do not contact is left out.
 export const addMembers = (env, kind, id, contactIds, actor) => env.DB.prepare(`INSERT INTO ${kind}_members (${kind}_id, contact_id, created_by, created_at)
-  SELECT ?1, c.id, ?3, ?4 FROM contacts c WHERE c.id IN (SELECT value FROM json_each(?2)) ON CONFLICT DO NOTHING`).bind(id, JSON.stringify(contactIds), actor, now());
+  SELECT ?1, c.id, ?3, ?4 FROM contacts c WHERE c.id IN (SELECT value FROM json_each(?2)) AND ${notMarked('c.email')} ON CONFLICT DO NOTHING`).bind(id, JSON.stringify(contactIds), actor, now());
 
 export async function listNamed(env, name, source, actor) {
   const find = () => env.DB.prepare('SELECT id FROM lists WHERE name = ? COLLATE NOCASE AND archived_at IS NULL').bind(name).first();
@@ -128,6 +130,7 @@ export async function erase(env, contactIds) {
     // The first version's table keeps a copy of everyone it held, under the same id.
     env.DB.prepare(`DELETE FROM leads WHERE email IN (SELECT email FROM contacts WHERE id IN (SELECT value FROM json_each(?1)))
       OR id IN (SELECT id FROM contacts WHERE created_by = 'migration' AND id IN (SELECT value FROM json_each(?1)))`).bind(ids),
+    ...forgetMarks(env, ids),
     env.DB.prepare('DELETE FROM contacts WHERE id IN (SELECT value FROM json_each(?1))').bind(ids),
   ]);
 }

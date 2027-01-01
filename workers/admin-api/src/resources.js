@@ -4,6 +4,7 @@ import { clean, FIELDS } from './fields.js';
 import { HttpError, json, readJson } from './http.js';
 import { erase } from './people.js';
 import { choicesFor } from './options.js';
+import { markOf, moveMark, notMarked } from './suppression.js';
 
 const TABLES = { accounts: 'accounts', contacts: 'contacts', deals: 'sales_deals', tasks: 'tasks', lists: 'lists', campaigns: 'campaigns' };
 export const isResource = (name) => Object.hasOwn(TABLES, name);
@@ -13,9 +14,10 @@ const reached = (test) => `(SELECT COUNT(DISTINCT m.contact_id) FROM campaign_me
   WHERE m.campaign_id = r.id AND (x.campaign_id = r.id OR (x.campaign_id IS NULL AND x.occurred_at >= m.created_at)) AND ${test})`;
 const SELECT = {
   accounts: 'SELECT r.*, (SELECT COUNT(*) FROM sales_deals d WHERE d.account_id = r.id AND d.archived_at IS NULL) AS opportunities FROM accounts r',
-  contacts: `SELECT r.*, a.name AS company, (SELECT json_group_array(json_object('id', l.id, 'name', l.name)) FROM list_members m JOIN lists l ON l.id = m.list_id WHERE m.contact_id = r.id AND l.archived_at IS NULL) AS lists
+  contacts: `SELECT r.*, a.name AS company, ${markOf('r.email')} AS do_not_contact, (SELECT json_group_array(json_object('id', l.id, 'name', l.name)) FROM list_members m JOIN lists l ON l.id = m.list_id WHERE m.contact_id = r.id AND l.archived_at IS NULL) AS lists
     FROM contacts r LEFT JOIN accounts a ON a.id = r.account_id`,
-  deals: 'SELECT r.*, a.name AS company, a.account_type, c.name AS contact, c.email AS contact_email FROM sales_deals r LEFT JOIN accounts a ON a.id = r.account_id LEFT JOIN contacts c ON c.id = r.contact_id',
+  deals: `SELECT r.*, a.name AS company, a.account_type, c.name AS contact, c.email AS contact_email, ${markOf('c.email')} AS do_not_contact
+    FROM sales_deals r LEFT JOIN accounts a ON a.id = r.account_id LEFT JOIN contacts c ON c.id = r.contact_id`,
   tasks: `SELECT r.*, r.linked_type || '/' || r.linked_id AS linked, CASE r.linked_type WHEN 'accounts' THEN (SELECT name FROM accounts WHERE id = r.linked_id)
     WHEN 'contacts' THEN (SELECT name FROM contacts WHERE id = r.linked_id) WHEN 'deals' THEN (SELECT title FROM sales_deals WHERE id = r.linked_id) END AS linked_name FROM tasks r`,
   lists: `SELECT r.*, (SELECT COUNT(*) FROM list_members m WHERE m.list_id = r.id) AS members,
@@ -90,7 +92,7 @@ async function checkLinked(env, data) {
   if (data.linked_id && !(await env.DB.prepare(`SELECT 1 FROM ${TABLES[data.linked_type]} WHERE id = ?`).bind(data.linked_id).first())) throw new HttpError(422, 'The linked record no longer exists.');
 }
 const listMembersInto = (env, campaignId, listId, actor) => env.DB.prepare(`INSERT INTO campaign_members (campaign_id, contact_id, created_by, created_at)
-  SELECT ?1, contact_id, ?3, ?4 FROM list_members WHERE list_id = ?2 ON CONFLICT DO NOTHING`).bind(campaignId, listId, actor, now());
+  SELECT ?1, m.contact_id, ?3, ?4 FROM list_members m JOIN contacts c ON c.id = m.contact_id WHERE m.list_id = ?2 AND ${notMarked('c.email')} ON CONFLICT DO NOTHING`).bind(campaignId, listId, actor, now());
 
 export async function insert(env, resource, data, actor, stages) {
   settle(resource, data, {}, stages);
@@ -144,6 +146,7 @@ export async function update(resource, id, request, env, actor) {
     const rest = edited.filter((key) => key !== 'stage' && !(edited.includes('stage') && key.startsWith('lost_')));
     if (rest.length) statements.push(log(env, resource, id, { type: 'updated', subject: rest.map((key) => key.replace(/_id$/, '').replace(/_/g, ' ')).join(', ') }, actor));
   }
+  if (resource === 'contacts' && edited.includes('email') && old.email) statements.push(...moveMark(env, old.email, data.email));
   if (resource === 'campaigns' && data.list_id && data.list_id !== old.list_id) statements.push(listMembersInto(env, id, data.list_id, actor));
   try { await env.DB.batch(statements); } catch (error) { throw explain(error); }
   return json({ item: await getRow(env, resource, id) });
