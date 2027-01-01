@@ -8,7 +8,7 @@ export const APPS = {
       ['Sales', [['dashboard', 'Dashboard', 'dashboard'], ['companies', 'Companies', 'building'], ['people', 'People', 'people'], ['opportunities', 'Opportunities', 'target'], ['tasks', 'Tasks', 'check'], ['lists', 'Lists', 'list'], ['campaigns', 'Campaigns', 'megaphone']], 'sales'],
       ['Customers', [['customers', 'Customers', 'handshake']], 'customers'],
       ['RFPs', [['rfps', 'RFPs', 'document']], 'rfps'],
-      ['CRM Settings', [['settings', 'Settings', 'settings']]],
+      ['CRM Settings', [['setup', 'Stages and dropdowns', 'options'], ['settings', 'Connections', 'settings']]],
     ],
   },
   analytics: { name: 'UTM & Analytics', groups: [['Reports', [['overview', 'Overview', 'chart'], ['campaigns', 'Campaigns', 'megaphone'], ['sources', 'Sources', 'link'], ['funnels', 'Funnels', 'funnel']]]] },

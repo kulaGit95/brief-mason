@@ -1,26 +1,31 @@
 // What each CRM object is made of. Tables, boards, the drawer, forms, import and
 // export are all drawn from these definitions.
 import { dayKey, plural, number, money, toDate } from './dom.js';
-import { collections, session, stages } from './store.js';
+import { collections, options, session, stages } from './store.js';
 
 // Ask what a stage means, never what it is called: its label can be edited.
 export const stageOf = (key) => stages.find((stage) => stage.key === key);
 export const stageFor = (role) => stages.find((stage) => stage.role === role);
 export const isWon = (row) => stageOf(row.stage)?.kind === 'won';
 export const isLost = (row) => stageOf(row.stage)?.kind === 'lost';
-export const LOST_REASONS = ['Price', 'No budget', 'Bad timing', 'Chose a competitor', 'Not a fit', 'No response', 'Other'];
 const RFP_STAGES = ['Review', 'In-Progress', 'On Hold', 'Submitted', 'Disqualified', 'Won', 'Lost'];
-const LABELS = { prospect: 'Prospect', customer: 'Customer', partner: 'Partner', claude_hunt: 'Claude Hunt', outlook_import: 'Outlook Import', website_form: 'Website form', website_connect: 'Website /connect', referral: 'Referral', manual: 'Manual' };
-export const labelOf = (value, item) => (item?.stages ? stageOf(value)?.label : LABELS[value]) ?? value;
+const LABELS = { prospect: 'Prospect', customer: 'Customer', partner: 'Partner' };
+export const labelOf = (value, item) => (item?.stages ? stageOf(value)?.label : item?.choices ? options.find((option) => option.field === item.choices && option.key === value)?.label : LABELS[value]) ?? value;
 
 const TONES = { customer: 'good', Done: 'good', Completed: 'good', Active: 'good', Won: 'good', 'In progress': 'warm', Submitted: 'warm', 'In-Progress': 'warm', Lost: 'off', Paused: 'off', Draft: 'off', 'On Hold': 'off', Disqualified: 'off' };
-export const toneOf = (value, item) => (item?.stages ? `c-${stageOf(value)?.color ?? 'gray'}` : TONES[value] ?? 'plain');
+export const toneOf = (value, item) => (item?.stages ? `c-${stageOf(value)?.color ?? 'gray'}` : item?.choices ? 'plain' : TONES[value] ?? 'plain');
 
 const field = (key, label, type, group, more) => ({ key, label, type, group, ...more });
 // Read when needed, because stages arrive after this file has run.
 const stageField = (test, more) => Object.defineProperties(field('stage', 'Stage', 'select', 'General', { stages: true }), {
   options: { enumerable: true, get: () => stages.filter((stage) => !stage.archived_at && test(stage)).map((stage) => stage.key) },
   ...more,
+});
+// A filter named after a source, which can be renamed.
+const fromClaude = () => `From ${labelOf('claude_hunt', { choices: 'source' })}`;
+// A dropdown edited in CRM Settings. `only` limits it to some of the keys.
+const choiceField = (key, label, group, choices, { only, ...more } = {}) => Object.defineProperty(field(key, label, 'select', group, { choices, ...more }), 'options', {
+  enumerable: true, get: () => options.filter((option) => option.field === choices && !option.archived_at && (!only || only.includes(option.key))).map((option) => option.key),
 });
 const at = (key, label) => field(key, label, 'datetime', 'System', { readonly: true });
 const OWNER = field('owner_email', 'Owner', 'email', 'Work', { owner: true });
@@ -75,12 +80,12 @@ const list = [
     fields: [
       field('name', 'Name', 'text', 'General', { required: true, max: 120, avatar: true }), field('email', 'Email', 'email', 'General', { max: 200, pill: true }), field('phones', 'Phones', 'text', 'General', { max: 200 }),
       stageField((stage) => stage.kind === 'open'), COMPANY, field('job_title', 'Job title', 'text', 'Work', { max: 160 }), OWNER, LINKEDIN,
-      field('source', 'Source', 'select', 'System', { options: ['claude_hunt', 'outlook_import', 'website_form', 'referral', 'manual'], initial: 'manual' }),
+      choiceField('source', 'Source', 'System', 'source', { initial: 'manual' }),
       ...['source', 'medium', 'campaign', 'content'].map((name) => field(`utm_${name}`, `UTM ${name}`, 'text', 'System', { max: 200, readonly: true })), ...SYSTEM,
     ],
     columns: ['name', 'email', 'created_by', 'account_id', 'phones', 'created_at', 'job_title', 'linkedin', 'source'], rail: ['email', 'phones', 'account_id', 'job_title', 'owner_email'],
     create: ['name', 'email', 'account_id', 'phones', 'job_title', 'linkedin', 'source', 'owner_email'], calc: { name: 'count', email: 'unique', phones: 'empty' },
-    pills: [['All', null], ['My people', mine], ['From the website', (row) => row.source === 'website_form'], ['From Claude Hunt', (row) => row.source === 'claude_hunt'], ['In the pipeline', (row) => Boolean(row.stage)], ['No email', (row) => !row.email]],
+    pills: [['All', null], ['My people', mine], ['From the website', (row) => ['website_form', 'website_booking'].includes(row.source)], [fromClaude, (row) => row.source === 'claude_hunt'], ['In the pipeline', (row) => Boolean(row.stage)], ['No email', (row) => !row.email]],
   },
   {
     ...base, id: 'opportunities', label: 'Opportunities', one: 'opportunity', icon: 'target', collection: collections.deals, titleKey: 'title', stageKey: 'stage', dateKey: 'next_follow_up_date', layout: 'kanban', email: true, timeline: true, imports: 'opportunities',
@@ -89,8 +94,8 @@ const list = [
       field('title', 'Title', 'text', 'General', { required: true, max: 200 }), stageField(() => true, { initial: { enumerable: true, get: () => stageFor('entry')?.key } }), field('value', 'Est. value', 'money', 'General'),
       field('probability', 'Probability', 'percent', 'General'), COMPANY, field('contact_id', 'Primary contact', 'ref', 'Work', { to: 'people', as: 'contact' }),
       field('next_follow_up_date', 'Next follow-up', 'date', 'Work', { due: true }), OWNER,
-      field('lead_source', 'Lead source', 'select', 'System', { options: ['claude_hunt', 'website_connect', 'referral', 'outlook_import', 'manual'], initial: 'manual' }),
-      field('lost_reason', 'Lost reason', 'select', 'Work', { options: LOST_REASONS, only: isLost, required: true }), field('lost_note', 'Lost note', 'longtext', 'Work', { max: 4000, only: isLost }),
+      choiceField('lead_source', 'Lead source', 'System', 'source', { initial: 'manual' }),
+      Object.assign(choiceField('lost_reason', 'Lost reason', 'Work', 'lost_reason', { required: true }), { only: isLost }), field('lost_note', 'Lost note', 'longtext', 'Work', { max: 4000, only: isLost }),
       at('closed_at', 'Closed'), at('converted_at', 'Converted to client'), ...SYSTEM,
     ],
     columns: ['title', 'stage', 'value', 'probability', 'account_id', 'contact_id', 'next_follow_up_date', 'lead_source', 'owner_email'], card: ['value', 'probability', 'lead_source', 'owner_email', 'next_follow_up_date', 'account_id', 'contact_id'],
@@ -129,16 +134,16 @@ const list = [
   {
     ...base, id: 'lists', label: 'Lists', one: 'list', icon: 'list', collection: collections.lists, titleKey: 'name', tabs: ['People', 'Home'], unique: 'name', imports: 'lists',
     fields: [
-      field('name', 'Name', 'text', 'General', { required: true, max: 160 }), field('description', 'Description or criteria', 'longtext', 'General', { max: 4000 }), field('source', 'Source', 'select', 'Work', { options: ['claude_hunt', 'outlook_import', 'manual'], initial: 'manual' }),
+      field('name', 'Name', 'text', 'General', { required: true, max: 160 }), field('description', 'Description or criteria', 'longtext', 'General', { max: 4000 }), choiceField('source', 'Source', 'Work', 'source', { only: ['claude_hunt', 'outlook_import', 'manual'], initial: 'manual' }),
       readonly('members', 'Members'), readonly('campaigns', 'Campaigns', 'chips'), OWNER, ...SYSTEM,
     ],
     columns: ['name', 'description', 'source', 'members', 'campaigns', 'created_at'], rail: ['description', 'source', 'campaigns', 'owner_email'], create: ['name', 'description', 'source', 'owner_email'],
-    pills: [['All', null], ['From Claude Hunt', (row) => row.source === 'claude_hunt'], ['No campaign', (row) => !row.campaigns.length], ['Empty lists', (row) => !row.members]], emptyText: 'Group people here before you contact them.', createLabel: 'Add a list',
+    pills: [['All', null], [fromClaude, (row) => row.source === 'claude_hunt'], ['No campaign', (row) => !row.campaigns.length], ['Empty lists', (row) => !row.members]], emptyText: 'Group people here before you contact them.', createLabel: 'Add a list',
   },
   {
     ...base, id: 'campaigns', label: 'Campaigns', one: 'campaign', icon: 'megaphone', collection: collections.campaigns, titleKey: 'name', stageKey: 'status', dateKey: 'start_date', tabs: ['Home', 'People'],
     fields: [
-      field('name', 'Campaign name', 'text', 'General', { required: true, max: 160 }), field('list_id', 'Target list', 'ref', 'General', { to: 'lists', as: 'list' }), field('channel', 'Channel', 'select', 'General', { options: ['Cold Email', 'LinkedIn', 'Teaming Outreach'], initial: 'Cold Email' }),
+      field('name', 'Campaign name', 'text', 'General', { required: true, max: 160 }), field('list_id', 'Target list', 'ref', 'General', { to: 'lists', as: 'list' }), choiceField('channel', 'Channel', 'General', 'channel', { initial: 'cold_email' }),
       field('utm_campaign', 'UTM tag', 'text', 'General', { max: 200 }), field('status', 'Status', 'select', 'Work', { options: ['Draft', 'Active', 'Paused', 'Completed'], initial: 'Draft' }), OWNER,
       field('start_date', 'Starts', 'date', 'Work'), field('end_date', 'Ends', 'date', 'Work'), field('criteria', 'Criteria', 'longtext', 'Work', { max: 4000 }), field('message_subject', 'Message subject', 'text', 'Work', { max: 300 }), field('message_body', 'Message', 'longtext', 'Work', { max: 20000 }),
       readonly('total', 'Contacts'), readonly('sent', 'Sent'), readonly('replied', 'Replied'), readonly('leads', 'Moved on after replying'), readonly('converted', 'Opportunities'), ...SYSTEM,

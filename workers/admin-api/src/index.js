@@ -9,6 +9,7 @@ import { syncOutlook } from './outlook.js';
 import { receiveBrief, syncOutreach } from './outreach.js';
 import { deleteExpiredBriefs } from './people.js';
 import { assignOwner, create, getRow, isResource, list, remove, update } from './resources.js';
+import { optionRoutes } from './options.js';
 import { stageRoutes } from './stages.js';
 import { cloneCampaign, convert, me, members, pushToPipeline } from './sales.js';
 
@@ -30,6 +31,7 @@ async function route(request, env, ctx) {
   if (call === 'POST /api/activities') return addActivity(request, env, actor);
 
   const [, resource, id, action, ...rest] = url.pathname.slice(1).split('/');
+  if (resource === 'options' && rest.length < 2) return optionRoutes(id, action, rest[0], request, env, actor);
   if (rest.length) throw new HttpError(404, 'There is nothing at this address.');
   if (method === 'POST' && resource === 'import' && id && !action) return importRows(id, request, env, actor);
   // Reading a JSON body, even an empty one, is what keeps other sites from posting here.

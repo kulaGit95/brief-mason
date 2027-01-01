@@ -95,7 +95,7 @@ class Live extends Collection {
   live = true;
   async fetchRows() {
     // Fetched each time, since another admin may have changed them.
-    if (this.name === 'deals' || this.name === 'contacts') await loadStages();
+    if (['contacts', 'deals', 'lists', 'campaigns'].includes(this.name)) await loadChoices();
     const found = new Map();
     for (let offset = 0; ; offset += PAGE) {
       const { items } = await api(`/api/${this.name}?${new URLSearchParams({ archived: 'all', limit: PAGE, offset })}`);
@@ -112,10 +112,14 @@ class Live extends Collection {
 // Stages of the sales pipeline, as set up in the CRM. Records hold a stage's key.
 // Archived ones are kept, so an old record can still be read.
 export const stages = [];
-export async function loadStages() {
-  const { stages: found } = await api('/api/stages?archived=1');
-  stages.splice(0, stages.length, ...found);
-}
+// The choices in editable dropdowns: { field, key, label, system, archived_at }.
+export const options = [];
+let loadingChoices = null;
+// Several pages may ask at once, so they share one request.
+export const loadChoices = () => (loadingChoices ??= Promise.all([api('/api/stages?archived=1'), api('/api/options')]).then(([first, second]) => {
+  stages.splice(0, stages.length, ...first.stages);
+  options.splice(0, options.length, ...second.options);
+}).finally(() => { loadingChoices = null; }));
 
 // RFPs have no table until Module 03. Empty unless sample data has been switched
 // on for this tab, and then kept in memory only.
@@ -157,6 +161,6 @@ export const session = { email: null, admins: [] };
 export async function loadSession() {
   try { Object.assign(session, await api('/api/me')); } catch { return; /* The view's own request reports the problem. */ }
   document.getElementById('admins').replaceChildren(...session.admins.map((email) => new Option(email, email)));
-  try { if (!stages.length) await loadStages(); } catch { /* Deals and people ask again. */ }
+  try { if (!stages.length) await loadChoices(); } catch { /* Each page asks again. */ }
   for (const collection of Object.values(collections)) if (collection.state === 'ready') collection.changed();
 }

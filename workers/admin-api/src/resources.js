@@ -1,9 +1,9 @@
 // List, create, read, update and archive for the six Sales objects.
 import { hasTimeline, log, now } from './activities.js';
-import { clean, FIELDS, hasStages } from './fields.js';
+import { clean, FIELDS } from './fields.js';
 import { HttpError, json, readJson } from './http.js';
 import { erase } from './people.js';
-import { loadStages } from './stages.js';
+import { choicesFor } from './options.js';
 
 const TABLES = { accounts: 'accounts', contacts: 'contacts', deals: 'sales_deals', tasks: 'tasks', lists: 'lists', campaigns: 'campaigns' };
 export const isResource = (name) => Object.hasOwn(TABLES, name);
@@ -107,8 +107,8 @@ export async function insert(env, resource, data, actor, stages) {
 
 export async function create(resource, request, env, actor) {
   const body = linkedPair(await readJson(request));
-  const stages = hasStages(resource) ? await loadStages(env) : null;
-  const id = await insert(env, resource, clean(resource, body, { stages }), actor, stages);
+  const choices = await choicesFor(env, resource);
+  const id = await insert(env, resource, clean(resource, body, choices), actor, choices.stages);
   return json({ item: await getRow(env, resource, id) }, 201);
 }
 
@@ -116,8 +116,8 @@ export async function create(resource, request, env, actor) {
 export async function update(resource, id, request, env, actor) {
   const body = linkedPair(await readJson(request));
   const old = await getRow(env, resource, id);
-  const stages = hasStages(resource) ? await loadStages(env) : null;
-  const data = clean(resource, body, { partial: true, stages });
+  const { stages, options } = await choicesFor(env, resource);
+  const data = clean(resource, body, { partial: true, stages, options });
   if (data.start_date !== undefined || data.end_date !== undefined) {
     const [start, end] = [data.start_date === undefined ? old.start_date : data.start_date, data.end_date === undefined ? old.end_date : data.end_date];
     if (start && end && end < start) throw new HttpError(422, 'The end date is before the start date.');
@@ -139,7 +139,7 @@ export async function update(resource, id, request, env, actor) {
     if (edited.includes('stage')) {
       const to = stages.get(data.stage);
       const lost = to?.kind === 'lost';
-      statements.push(log(env, resource, id, { type: 'stage_change', from: stages.get(old.stage), to, subject: lost ? data.lost_reason : null, body: lost ? data.lost_note ?? null : null }, actor));
+      statements.push(log(env, resource, id, { type: 'stage_change', from: stages.get(old.stage), to, subject: lost ? options.label('lost_reason', data.lost_reason) : null, body: lost ? data.lost_note ?? null : null }, actor));
     }
     const rest = edited.filter((key) => key !== 'stage' && !(edited.includes('stage') && key.startsWith('lost_')));
     if (rest.length) statements.push(log(env, resource, id, { type: 'updated', subject: rest.map((key) => key.replace(/_id$/, '').replace(/_/g, ' ')).join(', ') }, actor));

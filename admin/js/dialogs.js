@@ -2,7 +2,7 @@
 import { $, button, el, plural } from './dom.js';
 import { api } from './api.js';
 import { control } from './fields.js';
-import { fieldOf, labelOf, LOST_REASONS, OBJECTS, rowsOf, stageFor, stageOf } from './objects.js';
+import { fieldOf, labelOf, OBJECTS, optionsOf, rowsOf, stageFor, stageOf } from './objects.js';
 import { collections, refresh, session } from './store.js';
 import { toast } from './ui.js';
 
@@ -17,7 +17,7 @@ export function openDialog(title, ...content) {
 
 // A small form. `run` should throw to show a problem and keep the dialog open.
 // Resolves to true once it has run, or false if the dialog is closed first.
-function ask(title, fields, label, run) {
+export function ask(title, fields, label, run) {
   return new Promise((resolve) => {
     let done = false;
     const problem = el('p', { className: 'problem', role: 'alert' });
@@ -33,7 +33,7 @@ function ask(title, fields, label, run) {
     openDialog(title, form).addEventListener('close', () => resolve(done), { once: true });
   });
 }
-const labelled = (label, input) => el('label', { className: 'field' }, el('span', {}, label), input);
+export const labelled = (label, input) => el('label', { className: 'field' }, el('span', {}, label), input);
 const text = (words) => el('p', { className: 'muted' }, words);
 
 // Every stage change goes through here, wherever it starts. A lost deal asks why
@@ -43,7 +43,8 @@ export async function moveTo(object, row, stage, save = (change, label) => objec
   if (object.collection !== collections.deals) return save({ [object.stageKey]: stage }, label);
   const { kind } = stageOf(stage) ?? {};
   if (kind === 'lost') {
-    const reason = el('select', { required: true }, new Option('Choose a reason', ''), ...LOST_REASONS.map((name) => new Option(name, name)));
+    const why = fieldOf(OBJECTS.opportunities, 'lost_reason');
+    const reason = el('select', { required: true }, new Option('Choose a reason', ''), ...optionsOf(why).map((key) => new Option(labelOf(key, why), key)));
     const note = el('textarea', { rows: 3, maxLength: 4000 });
     let change;
     await ask(`Close ${row.title} as lost`, [labelled('Lost reason', reason), labelled('Note (optional)', note)], 'Close as lost', async () => { change = { stage, lost_reason: reason.value, lost_note: note.value.trim() || null }; });

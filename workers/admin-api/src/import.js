@@ -2,11 +2,11 @@
 // A dry run reports what would happen and writes nothing. Records that are
 // already here are always skipped, so edits made in the app are never overwritten.
 import { log, now } from './activities.js';
-import { clean, FIELDS, hasStages, isEmail, toDomain } from './fields.js';
+import { clean, FIELDS, isEmail, toDomain } from './fields.js';
 import { HttpError, json, readJson } from './http.js';
 import { addMembers, addPeople, listNamed } from './people.js';
 import { settle } from './resources.js';
-import { loadStages } from './stages.js';
+import { byLabel, choicesFor } from './options.js';
 
 const OBJECTS = { companies: 'accounts', people: 'contacts', opportunities: 'deals', accounts: 'accounts', contacts: 'contacts', deals: 'deals', tasks: 'tasks', lists: 'lists' };
 const TABLES = { accounts: 'accounts', deals: 'sales_deals', tasks: 'tasks', lists: 'lists' };
@@ -26,7 +26,7 @@ export async function importRows(name, request, env, actor) {
   if (list !== undefined && (resource !== 'contacts' || typeof list !== 'string' || !list.trim() || list.trim().length > 160)) throw new HttpError(422, 'list must be a list name, and only people can be added to one.');
   const allowed = [...Object.keys(FIELDS[resource]).filter((key) => !/_id$|^linked_type$/.test(key)), ...(EXTRA[resource] ?? [])];
 
-  const stages = hasStages(resource) ? await loadStages(env) : null;
+  const choices = byLabel(await choicesFor(env, resource));
 
   // 1. Check each row on its own.
   const report = rows.map((_, row) => ({ row, status: 'new' }));
@@ -35,8 +35,8 @@ export async function importRows(name, request, env, actor) {
     try {
       if (!row || typeof row !== 'object') invalid('This is not a record.');
       const source = Object.fromEntries(allowed.map((key) => [key, mapping ? (mapping[key] ? row[mapping[key]] : undefined) : row[key]]).filter(([, value]) => value !== undefined && value !== null && value !== ''));
-      const data = clean(resource, source, { stages: stages && { ...stages, find: stages.findLabel } });
-      if (resource === 'deals') settle('deals', data, {}, stages);
+      const data = clean(resource, source, choices);
+      if (resource === 'deals') settle('deals', data, {}, choices.stages);
       if (source.company !== undefined) data.company = String(source.company).trim().slice(0, 160);
       if (source.company_domain !== undefined) data.company_domain = toDomain(source.company_domain);
       if (source.contact_email !== undefined) {
