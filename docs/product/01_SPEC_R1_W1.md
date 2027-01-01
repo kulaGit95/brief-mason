@@ -117,7 +117,7 @@ The Worker takes over validation from the removed checks, including "Closed Lost
 
 ## Flow
 1. **Landing.** Any page reads `utm_source`, `utm_medium`, `utm_campaign` and `utm_content` from the address, and the referring site's host name.
-2. **Remembering.** They are kept in `sessionStorage`, so they last for that visit in that tab. A later tagged link replaces them; an untagged page view does not.
+2. **Remembering.** They are kept in `sessionStorage`, so they last for that visit in that tab. A later tagged link replaces them; an untagged page view does not. If nothing is known yet, a later visit from another site fills the gap.
 3. **Submitting.** The `/connect` script adds them to the form.
 4. **`functions/api/connect.js`** cleans them and passes them to `/api/leads`.
 5. **The Worker** cleans them again and saves them.
@@ -127,7 +127,7 @@ The Worker takes over validation from the removed checks, including "Closed Lost
 | Visit | `utm_source` | `utm_medium` |
 |---|---|---|
 | Tagged link | As tagged | As tagged, or empty |
-| No tag, came from another site | That site's host name | `referral` |
+| No `utm_source`, came from another site | That site's host name, without `www.` | As tagged, or `referral` |
 | Neither, or JavaScript is off | `unknown` | empty |
 
 `unknown` shows as "Unknown". An empty value means the source was never collected, as with imported people.
@@ -149,7 +149,8 @@ The response stays `201 {"ok": true, "contact_id": 1, "deal_id": 1}`.
 - **Deal:** `sales_deals` gains the four `utm_` columns. This is the record W2 will count.
 - **Person:** the existing columns keep their first known source.
 - **Timeline:** each brief's note lists its own source, so later visits are not lost.
-- **Someone who writes again:** a known source is never overwritten. An empty or `unknown` one is filled in, which today's code does not do.
+- **Someone who writes again:** a known source is never overwritten. An empty or `unknown` one is replaced with all four values from the new visit. The same rule covers a deal that is already open.
+- **The `source` field is separate.** It still becomes `website_form` when someone from outreach sends a brief, because the privacy cleanup depends on it.
 - **Not saved:** the copy in KV and the alert email stay as they are.
 
 ## Also in this change
