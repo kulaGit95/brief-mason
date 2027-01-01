@@ -84,5 +84,9 @@ const organization = {
     <Header />
     <main id="main" tabindex="-1" class="flex-1 outline-none"><slot /></main>
     <Footer />
+    <script>
+      import { remember } from '../scripts/visit';
+      remember();
+    </script>
   </body>
 </html>

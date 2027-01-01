@@ -30,7 +30,8 @@ export function cell(field, row, { closed = false, short = false } = {}) {
       const label = dueLabel(value);
       return el('span', { className: 'due' }, day(value), el('span', { className: `badge ${label.startsWith('Due in') ? 'plain' : 'warm'}` }, label));
     }
-    default: return field.pill ? el('span', { className: 'badge plain' }, value) : String(value);
+    default: if (field.key === 'utm_source' && value === 'unknown') return 'Unknown';
+      return field.pill ? el('span', { className: 'badge plain' }, value) : String(value);
   }
 }
 

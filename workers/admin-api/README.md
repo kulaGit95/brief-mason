@@ -61,6 +61,15 @@ After later changes, run the `deploy` command again, with `d1 migrations apply` 
 npx wrangler d1 export DB --remote --output /path/outside/repo/backup.sql -c workers/admin-api/wrangler.jsonc
 ```
 
+### Where inquiries come from
+
+`0005_attribution.sql` adds the `utm_` columns to deals. Release in this order:
+
+1. Back up, apply the migrations and deploy this Worker.
+2. Then publish the website, by pushing `main`.
+
+The old website works with the new Worker. The other way round, briefs still arrive but deals lose their source.
+
 ## API
 
 Access means a signed-in admin. Every change is stamped with that admin's email from the Access token. Emails sent in a request body are ignored.
@@ -88,7 +97,7 @@ Access means a signed-in admin. Every change is stamped with that admin's email 
 | `GET`, `POST /api/activities` | Access | The timeline of one record, or of everything |
 | `POST /api/import/:object` | Access | `companies`, `people`, `opportunities`, `tasks` or `lists`. Up to 1000 rows. A preview unless `dry_run` is `false`. Existing records are skipped. |
 | `POST /api/integrations/outlook/sync` | Access | Returns 409 until Outlook is connected |
-| `POST /api/leads` | API key | The website form. Saves a contact, a note and a deal in the first stage. |
+| `POST /api/leads` | API key | The website form. Saves a contact, a note and a deal in the first stage. Takes optional `utm_source`, `utm_medium`, `utm_campaign` and `utm_content`, which are cleaned and never rejected. |
 | `POST /api/outreach/sync` | API key | See below |
 
 ### Outreach sync

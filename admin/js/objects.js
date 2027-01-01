@@ -69,6 +69,8 @@ const accounts = {
   rail: ['domain', 'address', 'owner_email'], create: ['name', 'domain', 'account_type', 'address', 'linkedin', 'owner_email'], calc: { name: 'count', linkedin: 'empty', address: 'filled' },
 };
 
+// The link or website that led to a brief. Empty means it was never collected.
+const VISIT = ['source', 'medium', 'campaign', 'content'].map((name) => field(`utm_${name}`, `UTM ${name}`, 'text', 'System', { max: 200, readonly: true }));
 const list = [
   {
     ...accounts, id: 'companies', label: 'Companies', one: 'company', icon: 'building', bulk: ['owner', 'list'], imports: 'companies',
@@ -81,7 +83,7 @@ const list = [
       field('name', 'Name', 'text', 'General', { required: true, max: 120, avatar: true }), field('email', 'Email', 'email', 'General', { max: 200, pill: true }), field('phones', 'Phones', 'text', 'General', { max: 200 }),
       stageField((stage) => stage.kind === 'open'), COMPANY, field('job_title', 'Job title', 'text', 'Work', { max: 160 }), OWNER, LINKEDIN,
       choiceField('source', 'Source', 'System', 'source', { initial: 'manual' }),
-      ...['source', 'medium', 'campaign', 'content'].map((name) => field(`utm_${name}`, `UTM ${name}`, 'text', 'System', { max: 200, readonly: true })), ...SYSTEM,
+      ...VISIT, ...SYSTEM,
     ],
     columns: ['name', 'email', 'created_by', 'account_id', 'phones', 'created_at', 'job_title', 'linkedin', 'source'], rail: ['email', 'phones', 'account_id', 'job_title', 'owner_email'],
     create: ['name', 'email', 'account_id', 'phones', 'job_title', 'linkedin', 'source', 'owner_email'], calc: { name: 'count', email: 'unique', phones: 'empty' },
@@ -96,7 +98,7 @@ const list = [
       field('next_follow_up_date', 'Next follow-up', 'date', 'Work', { due: true }), OWNER,
       choiceField('lead_source', 'Lead source', 'System', 'source', { initial: 'manual' }),
       Object.assign(choiceField('lost_reason', 'Lost reason', 'Work', 'lost_reason', { required: true }), { only: isLost }), field('lost_note', 'Lost note', 'longtext', 'Work', { max: 4000, only: isLost }),
-      at('closed_at', 'Closed'), at('converted_at', 'Converted to client'), ...SYSTEM,
+      at('closed_at', 'Closed'), at('converted_at', 'Converted to client'), ...VISIT, ...SYSTEM,
     ],
     columns: ['title', 'stage', 'value', 'probability', 'account_id', 'contact_id', 'next_follow_up_date', 'lead_source', 'owner_email'], card: ['value', 'probability', 'lead_source', 'owner_email', 'next_follow_up_date', 'account_id', 'contact_id'],
     rail: ['value', 'probability', 'next_follow_up_date', 'account_id', 'contact_id', 'owner_email'], create: ['title', 'stage', 'account_id', 'contact_id', 'value', 'probability', 'next_follow_up_date', 'lead_source', 'owner_email'],

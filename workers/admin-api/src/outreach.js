@@ -1,4 +1,5 @@
 // What scripts and the website send with OUTREACH_API_KEY.
+import { cleanTags, UNKNOWN } from '../../../src/data/attribution.mjs';
 import { log, now } from './activities.js';
 import { clean, isEmail, toDomain } from './fields.js';
 import { HttpError, json, readJson } from './http.js';
@@ -123,21 +124,31 @@ async function saveEmails(env, emails) {
 }
 
 // POST /api/leads: a brief from the /connect form (functions/api/connect.js). It
-// becomes a person, their company, a note with the text, and a deal in the first stage.
+// becomes a person, their company, a note with the text, and a deal in the first
+// stage. Where the visit came from is cleaned, never a reason to refuse the brief.
 export async function receiveBrief(request, env) {
   const actor = 'website-form';
   const body = await readJson(request);
-  const person = readPerson({ ...body, source: 'website_form' }, await loadOptions(env));
-  const note = typeof body.notes === 'string' ? body.notes.trim().slice(0, 20_000) : '';
+  const visit = { utm_source: UNKNOWN, utm_medium: null, utm_campaign: null, utm_content: null, ...cleanTags((name) => body?.[name]) };
+  const person = readPerson({ ...body, ...visit, source: 'website_form' }, await loadOptions(env));
+  const from = [`Source: ${visit.utm_source === UNKNOWN ? 'Unknown' : visit.utm_source}`, ...['medium', 'campaign', 'content'].filter((name) => visit[`utm_${name}`]).map((name) => `${name[0].toUpperCase()}${name.slice(1)}: ${visit[`utm_${name}`]}`)].join('\n');
+  const note = [typeof body.notes === 'string' ? body.notes.trim().slice(0, 20_000) : '', from].filter(Boolean).join('\n\n');
   const { ids } = await addPeople(env, [person], actor, { fillBlanks: true });
   const id = ids.get(person.email);
+  const open = `contact_id = ?1 AND archived_at IS NULL AND stage IN ${keysOf("kind = 'open'")}`;
+  // The first known visit stays. An empty or unknown one is replaced as a whole,
+  // so a campaign is never paired with another visit's source.
+  const saveVisit = (table, where) => env.DB.prepare(`UPDATE ${table} SET utm_source = ?2, utm_medium = ?3, utm_campaign = ?4, utm_content = ?5
+    WHERE ${where} AND (COALESCE(utm_source, '') = '' OR (utm_source = '${UNKNOWN}' AND ?2 <> '${UNKNOWN}'))`).bind(id, visit.utm_source, visit.utm_medium, visit.utm_campaign, visit.utm_content);
   // Taking the new source puts someone from outreach who sends a brief under the
   // cleanup in people.js. Writing again also brings an archived person back.
   await env.DB.batch([
     env.DB.prepare(`UPDATE contacts SET source = 'website_form', stage = COALESCE(stage, ${stageWith('entry')}), archived_at = NULL, updated_at = ?, updated_by = ? WHERE id = ?`).bind(now(), actor, id),
     ...openDeals(env, [id], actor, null),
+    saveVisit('contacts', 'id = ?1'),
+    saveVisit('sales_deals', `id = (SELECT MAX(id) FROM sales_deals WHERE ${open})`),
   ]);
-  const deal = await env.DB.prepare(`SELECT id FROM sales_deals WHERE contact_id = ? AND archived_at IS NULL AND stage IN ${keysOf("kind = 'open'")} ORDER BY id DESC LIMIT 1`).bind(id).first();
-  if (note) await log(env, 'deals', deal.id, { type: 'note', subject: 'Brief from the website', body: note }, actor).run();
+  const deal = await env.DB.prepare(`SELECT MAX(id) AS id FROM sales_deals WHERE ${open}`).bind(id).first();
+  await log(env, 'deals', deal.id, { type: 'note', subject: 'Brief from the website', body: note }, actor).run();
   return json({ ok: true, contact_id: id, deal_id: deal.id }, 201);
 }

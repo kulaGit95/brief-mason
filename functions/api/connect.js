@@ -4,6 +4,7 @@
 // through Cloudflare Email Sending. Pages Functions have no email binding, so
 // this uses the REST API with the EMAIL_API_TOKEN secret.
 import { site } from '../../site.config.mjs';
+import { cleanTags } from '../../src/data/attribution.mjs';
 import { bidVolumes, limits, opportunityTypes, retentionMonths } from '../../src/data/connect.mjs';
 
 const MAX_BYTES = 32_000;
@@ -70,7 +71,7 @@ async function notify(token, data, receivedAt) {
 
 // Never throws, for the same reason. The service binding calls the Worker
 // directly, so this does not pass through Cloudflare Access.
-async function addToCrm(env, data) {
+async function addToCrm(env, data, tags) {
   if (!env.ADMIN_API || !env.OUTREACH_API_KEY) return console.error('ADMIN_API or OUTREACH_API_KEY is not set; the brief was not added to the CRM.');
   const lead = {
     name: data.name,
@@ -79,6 +80,7 @@ async function addToCrm(env, data) {
     // The Worker's cleanup looks for this source.
     source: 'connect',
     notes: [`Opportunity type: ${data.opportunityType}`, `Expected monthly volume: ${data.bidVolume || 'Not given'}`, '', data.notes].join('\n'),
+    ...tags,
   };
   try {
     const response = await env.ADMIN_API.fetch('https://admin.briefmason.com/api/leads', {
@@ -138,7 +140,8 @@ export async function onRequestPost({ request, env, waitUntil }) {
     return fail(503, 'Your brief was not saved. Try sending it again.');
   }
   // These run after the reply, so the visitor does not wait for them.
-  waitUntil(addToCrm(env, data));
+  // What brought them here goes to the CRM only, not to KV or the alert email.
+  waitUntil(addToCrm(env, data, cleanTags((name) => form.get(name))));
   waitUntil(notify(env.EMAIL_API_TOKEN, data, receivedAt));
   return done();
 }
