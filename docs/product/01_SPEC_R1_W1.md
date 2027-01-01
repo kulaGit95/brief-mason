@@ -188,13 +188,15 @@ Worker first, then the website. The old website works with the new Worker, but t
 - **Renaming** an option updates it everywhere it is shown.
 - **Archiving** hides it from new choices. Records that already use it keep it.
 - **People and deals share one source list.** `website_form` and `website_connect` mean the same thing, so the migration turns both into `website_form`.
-- **System sources:** `claude_hunt`, `outlook_import`, `website_form`, `website_booking`, `manual`.
+- **System sources:** `claude_hunt`, `outlook_import`, `website_form`, `website_booking`, `manual`. The `cold_email` channel is also a system option, because new campaigns start with it.
+- **Each list keeps at least one option.**
+- **Lists of people** still take only three of the sources: Claude Hunt, Outlook Import and Manual.
 - **For tagged links,** the label and key are the same lowercase name, so a used name cannot be renamed, only archived.
 
 The migration also removes the fixed list on `campaigns.channel`, in place, and turns saved lost reasons into keys.
 
 ## API
-`GET /api/options`, `POST /api/options`, `PATCH /api/options/:field/:key` for label and position, and `archive` and `restore` on the same address.
+`GET /api/options`, `POST /api/options/:field`, `PATCH /api/options/:field/:key` for the label, `PUT /api/options/:field/order`, and `archive` and `restore` on an option's address.
 
 Stages and dropdowns are both edited in **CRM Settings**, on a page called "Stages and dropdowns".
 

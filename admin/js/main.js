@@ -6,12 +6,13 @@ import { openTraffic } from './analytics.js';
 import { hideDashboard, showDashboard } from './dashboard.js';
 import { dismiss, openDrawer } from './drawer.js';
 import { OBJECTS } from './objects.js';
+import { showSetup } from './setup.js';
 import { loadSession } from './store.js';
 import { openPalette } from './palette.js';
 import { hideObject, showObject } from './record-view.js';
 
 const MOVED = { 'crm/sales': 'crm/dashboard', 'crm/notes': 'crm/dashboard', 'settings/integrations': 'settings/platform', 'settings/api-keys': 'settings/platform' }; // Old bookmarks.
-const LOADERS = { 'crm/dashboard': showDashboard, 'analytics/overview': openTraffic, 'analytics/campaigns': openTraffic, 'analytics/sources': openTraffic };
+const LOADERS = { 'crm/dashboard': showDashboard, 'crm/setup': showSetup, 'analytics/overview': openTraffic, 'analytics/campaigns': openTraffic, 'analytics/sources': openTraffic };
 const small = matchMedia('(max-width: 47.99rem)');
 const shell = $('workspace');
 let currentApp;

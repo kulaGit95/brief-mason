@@ -3,6 +3,7 @@ import { log, now } from './activities.js';
 import { clean, isEmail, toDomain } from './fields.js';
 import { HttpError, json, readJson } from './http.js';
 import { addMembers, addPeople, advance, listNamed, openDeals, withAccounts } from './people.js';
+import { loadOptions } from './options.js';
 import { keysOf, stageWith } from './stages.js';
 
 const ACTOR = 'outreach-api';
@@ -19,16 +20,16 @@ const at = (where, work) => {
 };
 const fail = (message) => { throw new HttpError(422, message); };
 
-function readPerson(row) {
+function readPerson(row, options) {
   if (!row || typeof row !== 'object') fail('must be an object.');
   const email = String(row.email ?? '').trim().toLowerCase();
   if (!isEmail(email)) fail('email is missing or invalid.');
-  const { account_id, owner_email, ...person } = clean('contacts', { source: 'claude_hunt', ...row, stage: undefined, email, name: String(row.name ?? '').trim().slice(0, 120) || email });
+  const { account_id, owner_email, ...person } = clean('contacts', { source: 'claude_hunt', ...row, stage: undefined, email, name: String(row.name ?? '').trim().slice(0, 120) || email }, { options });
   return { ...person, company: String(row.company ?? '').trim().slice(0, 160), company_domain: toDomain(row.company_domain ?? row.domain) };
 }
 
-function readUpdate(row) {
-  const person = readPerson({ ...row, source: 'claude_hunt' });
+function readUpdate(row, options) {
+  const person = readPerson({ ...row, source: 'claude_hunt' }, options);
   const text = (key, max) => {
     const value = row[key] ?? '';
     if (typeof value !== 'string') fail(`${key} must be text.`);
@@ -66,8 +67,9 @@ export async function syncOutreach(request, env) {
     const { owner_email, ...firm } = clean('accounts', row ?? {});
     return firm;
   }));
-  const found = contacts.map((row, i) => at(`contacts[${i}]`, () => readPerson(row)));
-  const emails = updates.map((row, i) => at(`updates[${i}]`, () => readUpdate(row)));
+  const options = await loadOptions(env);
+  const found = contacts.map((row, i) => at(`contacts[${i}]`, () => readPerson(row, options)));
+  const emails = updates.map((row, i) => at(`updates[${i}]`, () => readUpdate(row, options)));
 
   if (firms.length) {
     await withAccounts(env, firms.map((firm) => ({ company: firm.name, company_domain: firm.domain })), ACTOR);
@@ -125,7 +127,7 @@ async function saveEmails(env, emails) {
 export async function receiveBrief(request, env) {
   const actor = 'website-form';
   const body = await readJson(request);
-  const person = readPerson({ ...body, source: 'website_form' });
+  const person = readPerson({ ...body, source: 'website_form' }, await loadOptions(env));
   const note = typeof body.notes === 'string' ? body.notes.trim().slice(0, 20_000) : '';
   const { ids } = await addPeople(env, [person], actor, { fillBlanks: true });
   const id = ids.get(person.email);

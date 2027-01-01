@@ -53,9 +53,9 @@ After later changes, run the `deploy` command again, with `d1 migrations apply` 
 
 `0002_sales.sql` copies `leads` and `outreach_log` into the new tables. The new Worker needs those tables, and a lead saved by the old Worker after the copy is left behind. So apply the migration and deploy straight after it. The old tables stay in place, so the previous version still runs if you roll back.
 
-### Editable stages
+### Editable stages and dropdowns
 
-`0003_stages.sql` moves pipeline stages into a table. The previous Worker cannot run after it, so back up first, then apply and deploy together. Rolling back means restoring the backup.
+`0003_stages.sql` moves pipeline stages into a table, and `0004_options.sql` does the same for dropdowns. The previous Worker cannot run after them, so back up first, then apply and deploy together. Rolling back means restoring the backup.
 
 ```sh
 npx wrangler d1 export DB --remote --output /path/outside/repo/backup.sql -c workers/admin-api/wrangler.jsonc
@@ -76,6 +76,10 @@ Access means a signed-in admin. Every change is stamped with that admin's email 
 | `PATCH /api/stages/:key` | Access | `label`, `color` or `probability`. The key never changes. |
 | `PUT /api/stages/order` | Access | `{keys}`, with every stage in use |
 | `POST /api/stages/:key/archive`, `/restore` | Access | Archiving takes `move_to` if the stage is in use, and `role_to` if automation relies on it |
+| `GET /api/options` | Access | Choices in editable dropdowns: `lost_reason`, `source`, `channel`, `utm_source`, `utm_medium` |
+| `POST /api/options/:field`, `PATCH /api/options/:field/:key` | Access | `{label}`. Keys never change, and `utm_` names cannot be renamed. |
+| `PUT /api/options/:field/order` | Access | `{keys}`, with every option in use |
+| `POST /api/options/:field/:key/archive`, `/restore` | Access | Records keep an archived option. Options the app relies on cannot be archived. |
 | `POST /api/{resource}/bulk` | Access | `{ids, owner_email}` |
 | `POST /api/deals/:id/convert` | Access | The deal must be in the won stage and have a company |
 | `GET`, `POST`, `DELETE /api/lists/:id/members` | Access | `contact_ids` or `account_ids`. Campaigns have the same route. |

@@ -27,7 +27,7 @@ export const currentObject = () => object;
 const recordHref = (row) => `#crm/${object.id}/${row.id}`;
 
 const ARCHIVED = 'Archived';
-const pillsOf = (target) => [...target.pills, ['Favorites', (row) => isFavorite(target, row)], [ARCHIVED, null]];
+const pillsOf = (target) => [...target.pills.map(([name, test]) => [typeof name === 'function' ? name() : name, test]), ['Favorites', (row) => isFavorite(target, row)], [ARCHIVED, null]];
 const showingArchive = () => pillsOf(object)[view.pill]?.[0] === ARCHIVED;
 
 const OPS = {

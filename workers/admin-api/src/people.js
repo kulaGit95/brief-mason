@@ -101,7 +101,7 @@ export function openDeals(env, contactIds, actor, owner) {
   const mine = JSON.stringify(contactIds);
   return [
     env.DB.prepare(`INSERT INTO sales_deals (title, account_id, contact_id, stage, probability, lead_source, owner_email, created_by, updated_by, created_at, updated_at)
-      SELECT COALESCE(a.name, c.name), c.account_id, c.id, t.key, t.probability, CASE c.source WHEN 'website_form' THEN 'website_connect' ELSE c.source END, COALESCE(c.owner_email, ?2), ?3, ?3, ?4, ?4
+      SELECT COALESCE(a.name, c.name), c.account_id, c.id, t.key, t.probability, c.source, COALESCE(c.owner_email, ?2), ?3, ?3, ?4, ?4
       FROM contacts c JOIN pipeline_stages t ON t.pipeline = 'sales' AND t.role = 'entry' LEFT JOIN accounts a ON a.id = c.account_id
       WHERE c.id IN (SELECT value FROM json_each(?1)) AND c.archived_at IS NULL
         AND NOT EXISTS (SELECT 1 FROM sales_deals d WHERE d.contact_id = c.id AND d.archived_at IS NULL AND d.stage IN ${keysOf("kind = 'open'")})`).bind(mine, owner, actor, at),
@@ -132,13 +132,13 @@ export async function erase(env, contactIds) {
   ]);
 }
 
-// Keeps the promise on /privacy: briefs from people who did not become clients
-// go within `retentionMonths` of the last contact. Months count as 30 days, as
+// Keeps the promise on /privacy: briefs and booking details from people who did
+// not become clients go within `retentionMonths` of the last contact. Months count as 30 days, as
 // they do for the copy in KV. Stage changes are not counted as activity: a move
 // someone makes also updates the record, and archiving a stage should not count.
 export async function deleteExpiredBriefs(env, at = Date.now()) {
   const cutoff = new Date(at - retentionMonths * 30 * 24 * 60 * 60 * 1000).toISOString();
-  const { results } = await env.DB.prepare(`SELECT c.id FROM contacts c WHERE c.source = 'website_form' AND c.updated_at < ?1
+  const { results } = await env.DB.prepare(`SELECT c.id FROM contacts c WHERE c.source IN ('website_form', 'website_booking') AND c.updated_at < ?1
     AND NOT EXISTS (SELECT 1 FROM activities x WHERE x.contact_id = c.id AND x.type <> 'stage_change' AND x.occurred_at >= ?1)
     AND NOT EXISTS (SELECT 1 FROM sales_deals d WHERE d.contact_id = c.id AND (d.stage NOT IN ${NOT_WON} OR d.updated_at >= ?1))
     AND NOT EXISTS (SELECT 1 FROM accounts a WHERE a.id = c.account_id AND a.account_type = 'customer')`).bind(cutoff).all();

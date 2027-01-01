@@ -1,9 +1,6 @@
 // What each Sales table accepts from a browser, script or file.
 import { HttpError } from './http.js';
 
-export const SOURCES = ['claude_hunt', 'outlook_import', 'website_form', 'referral', 'manual'];
-export const LOST_REASONS = ['Price', 'No budget', 'Bad timing', 'Chose a competitor', 'Not a fit', 'No response', 'Other', 'Not recorded'];
-
 export const isEmail = (text) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text) && text.length <= 200;
 const fail = (message) => { throw new HttpError(422, message); };
 const label = (key) => key.replace(/_/g, ' ');
@@ -52,6 +49,18 @@ const stage = (openOnly) => ({
     return fail(`stage must be one of ${stages.active.filter((item) => !openOnly || item.kind === 'open').map((item) => item.label).join(', ')}.`);
   },
 });
+// An editable dropdown (options.js). `only` limits it to some of the keys.
+const option = (name, { nullable = false, only } = {}) => ({
+  choice: true,
+  nullable,
+  clean(value, key, stages, options) {
+    const result = asText(value, key);
+    if (!result) return null;
+    const found = options.find(name, result);
+    if (found && (!only || only.includes(found.key))) return found.key;
+    return fail(`${label(key)} must be one of ${options.active(name).filter((item) => !only || only.includes(item.key)).map((item) => item.label).join(', ')}.`);
+  },
+});
 const date = {
   clean(value, key) {
     const result = asText(value, key);
@@ -87,22 +96,20 @@ export function toDomain(value) {
 
 export const FIELDS = {
   accounts: { name: text(160, true), domain: { clean: toDomain }, account_type: one(['prospect', 'customer', 'partner']), linkedin: text(300), address: text(400), owner_email: email },
-  contacts: { name: text(120, true), email, account_id: ref, phones: text(200), job_title: text(160), linkedin: text(300), source: one(SOURCES), stage: stage(true), utm_source: text(200), utm_medium: text(200), utm_campaign: text(200), utm_content: text(200), owner_email: email },
-  deals: { title: text(200, true), account_id: ref, contact_id: ref, stage: stage(false), value: numeric(0, 1e12), probability: numeric(0, 100, true), lead_source: one(['claude_hunt', 'website_connect', 'referral', 'outlook_import', 'manual']), lost_reason: one(LOST_REASONS, true), lost_note: text(4000), next_follow_up_date: date, owner_email: email },
+  contacts: { name: text(120, true), email, account_id: ref, phones: text(200), job_title: text(160), linkedin: text(300), source: option('source'), stage: stage(true), utm_source: text(200), utm_medium: text(200), utm_campaign: text(200), utm_content: text(200), owner_email: email },
+  deals: { title: text(200, true), account_id: ref, contact_id: ref, stage: stage(false), value: numeric(0, 1e12), probability: numeric(0, 100, true), lead_source: option('source'), lost_reason: option('lost_reason', { nullable: true }), lost_note: text(4000), next_follow_up_date: date, owner_email: email },
   tasks: { title: text(200, true), status: one(['To do', 'In progress', 'Done']), due_date: date, notes: text(20_000), linked_type: one(['accounts', 'contacts', 'deals'], true), linked_id: ref, owner_email: email },
-  lists: { name: text(160, true), description: text(4000), source: one(['claude_hunt', 'outlook_import', 'manual']), owner_email: email },
-  campaigns: { name: text(160, true), list_id: ref, channel: one(['Cold Email', 'LinkedIn', 'Teaming Outreach']), status: one(['Draft', 'Active', 'Paused', 'Completed']), utm_campaign: text(200), criteria: text(4000), message_subject: text(300), message_body: text(20_000), start_date: date, end_date: date, owner_email: email },
+  lists: { name: text(160, true), description: text(4000), source: option('source', { only: ['claude_hunt', 'outlook_import', 'manual'] }), owner_email: email },
+  campaigns: { name: text(160, true), list_id: ref, channel: option('channel'), status: one(['Draft', 'Active', 'Paused', 'Completed']), utm_campaign: text(200), criteria: text(4000), message_subject: text(300), message_body: text(20_000), start_date: date, end_date: date, owner_email: email },
 };
 
-export const hasStages = (resource) => resource === 'contacts' || resource === 'deals';
-
 // Keeps only known fields. A blank choice falls back to the column's default.
-// `stages` is needed for people and deals that may come with one.
-export function clean(resource, body, { partial = false, stages } = {}) {
+// `stages` and `options` come from choicesFor() in options.js.
+export function clean(resource, body, { partial = false, stages, options } = {}) {
   const data = {};
   for (const [key, field] of Object.entries(FIELDS[resource])) {
     if (!(key in body)) continue;
-    const value = field.clean(body[key], key, stages);
+    const value = field.clean(body[key], key, stages, options);
     if (value === null && field.required) fail(`Enter a ${label(key)}.`);
     if (value === null && field.choice && !field.nullable) { if (partial) fail(`Choose a ${label(key)}.`); continue; }
     data[key] = value;
